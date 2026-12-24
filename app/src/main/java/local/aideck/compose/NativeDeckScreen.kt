@@ -207,10 +207,10 @@ fun NativeDeckScreen() {
             Alignment.Bottom
           ) {
             listOf(0.4f, 0.9f, 0.6f, 1f, 0.5f, 0.8f).forEach { k ->
-              val h = if (voiceDown) (4f + 12f * (k * 0.4f + rms * 0.6f)) else 4f
+              val h = if (vDown) (4f + 12f * (k * 0.4f + rms * 0.6f)) else 4f
               Box(
                 Modifier.width(5.dp).height(h.dp)
-                  .background(if (voiceDown) DkAmb else DkBrd)
+                  .background(if (vDown) DkAmb else DkBrd)
               )
             }
           }
@@ -307,7 +307,7 @@ fun NativeDeckScreen() {
     DeckSection("03", "IMG-SD", "03" in folded, { tog("03") }) {
       var op by remember { mutableStateOf(false) }
       Box {
-        OutlinedOutlinedButton(shape = tagShape(10f), onClick = { op = true }) {
+        OutlinedButton(shape = tagShape(10f), onClick = { op = true }) {
           Text(
             selSd.ifEmpty { "SD по умолчанию" },
             fontFamily = Mono, fontSize = 10.sp
@@ -415,10 +415,10 @@ fun NativeDeckScreen() {
         OutlinedButton(shape = tagShape(10f), onClick = { load() }) {
           Text("ОТКРЫТЬ", fontSize = 10.sp)
         }
-        OutlinedOutlinedButton(shape = tagShape(10f), onClick = { styled = !styled; load() }) {
+        OutlinedButton(shape = tagShape(10f), onClick = { styled = !styled; load() }) {
           Text("СТИЛЬ", fontSize = 10.sp)
         }
-        OutlinedOutlinedButton(shape = tagShape(10f), onClick = {
+        OutlinedButton(shape = tagShape(10f), onClick = {
           val u = Uri.parse(webUrl)
           ctx.startActivity(Intent(Intent.ACTION_VIEW, u))
         }) { Text("↗", fontSize = 10.sp) }
