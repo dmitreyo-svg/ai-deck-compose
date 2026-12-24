@@ -96,6 +96,10 @@ private fun HybridDeck(shared: MutableState<Pair<String, String>?>) {
   }
   DisposableEffect(owner) {
     val obs = LifecycleEventObserver { _, ev ->
+      if (ev == Lifecycle.Event.ON_PAUSE) {
+        webRef?.evaluateJavascript(
+          "window.AndroidVoice?.cancel?.()", null)
+      }
       if (ev == Lifecycle.Event.ON_RESUME) scope.launch {
         val st = withContext(Dispatchers.IO) { DeckApi.getJson("/api/status", 1200) }
         if (st == null) { startTermuxHub(ctx); ready = false; pageDone = false }
