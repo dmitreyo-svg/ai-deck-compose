@@ -16,8 +16,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
-val DkBg = Color(0xFF0E1013)
-val DkPan = Color(0xFF17191A)
+val DkBg = Color(0xFF0B0D0E)
+val DkPan = Color(0xFF131618)
 val DkWell = Color(0xFF090B0C)
 val DkAmb = Color(0xFFD99A26)
 val DkAmbDim = Color(0xFF5C4316)
@@ -26,7 +26,14 @@ val DkRed = Color(0xFFFF2E3B)
 val DkBrd = Color(0xFF3C4043)
 val DkTxt = Color(0xFFE6E2D3)
 val DkMut = Color(0xFF8A8576)
-val Mono = FontFamily.Monospace
+val Mono = FontFamily(
+  androidx.compose.ui.text.font.Font(
+    R.font.chakra_regular, FontWeight.Normal
+  ),
+  androidx.compose.ui.text.font.Font(
+    R.font.chakra_bold, FontWeight.Bold
+  )
+)
 fun cutShape(c: Float = 14f) = GenericShape { s, _ ->
   moveTo(c, 0f)
   lineTo(s.width - c, 0f)

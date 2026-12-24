@@ -2,6 +2,11 @@ package local.aideck.compose
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.net.URL
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -57,6 +62,25 @@ fun NativeDeckScreen() {
   var styled by remember { mutableStateOf(true) }
   var wRef by remember { mutableStateOf<WebView?>(null) }
   var vDown by remember { mutableStateOf(false) }
+  var avBmp by remember {
+    mutableStateOf<Bitmap?>(null)
+  }
+  LaunchedEffect(Unit) {
+    val b = withContext(Dispatchers.IO) {
+      listOf(
+        "/files/avatar.png",
+        "/api/sys/file?name=avatar.png"
+      ).firstNotNullOfOrNull { u ->
+        runCatching {
+          URL(NativeApi.BASE + u).openStream().use {
+            BitmapFactory.decodeStream(it)
+          }
+        }.getOrNull()
+      }
+    }
+    avBmp = b
+  }
+
   var rms by remember { mutableFloatStateOf(0f) }
   var crtOff by remember { mutableStateOf(false) }
   var folded by remember {
@@ -174,7 +198,7 @@ fun NativeDeckScreen() {
       Alignment.CenterVertically
     ) {
       Box(
-        Modifier.size(82.dp, 98.dp)
+        Modifier.size(116.dp, 132.dp)
           .background(DkWell, cutShape(10f))
           .border(1.dp, DkAmbDim, cutShape(10f))
           .drawBehind {
@@ -186,7 +210,18 @@ fun NativeDeckScreen() {
         Alignment.Center
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Text("AI", color = DkAmb, fontFamily = Mono, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+          val bm = avBmp
+          if (bm != null) {
+            Image(
+              bm.asImageBitmap(), null,
+              Modifier.fillMaxSize(),
+              contentScale = ContentScale.Crop
+            )
+          } else {
+            Text("AI", color = DkAmb,
+              fontFamily = Mono, fontSize = 18.sp,
+              fontWeight = FontWeight.Bold)
+          }
           Text(st, color = DkCyn, fontFamily = Mono, fontSize = 8.sp, maxLines = 1)
         }
       }
@@ -288,6 +323,29 @@ fun NativeDeckScreen() {
             val b = JSONObject().put("text", reply.take(220))
             NativeApi.post("/api/tts", b, 15000)
           }
+        }
+      }
+    }
+    val allIds = listOf("01","02","03","04","05","08")
+    DeckSection("01", "SYS-CTRL", "01" in folded, { tog("01") }) {
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        DeckKey("СВЕРНУТЬ ВСЕ", Modifier.weight(1f)) {
+          folded = allIds.toSet()
+          allIds.forEach { sp.edit().putBoolean("f_$it", true).apply() }
+        }
+        DeckKey("РАЗВЕРНУТЬ", Modifier.weight(1f)) {
+          folded = emptySet()
+          allIds.forEach { sp.edit().putBoolean("f_$it", false).apply() }
+        }
+      }
+      Spacer(Modifier.height(4.dp))
+      DeckKey(
+        "СТОП ВСЁ", Modifier.fillMaxWidth(),
+        border = Color(0xFFE05A47), textCol = Color(0xFFF87171)
+      ) {
+        NativeApi.cancelChat(); voice.cancel(); st = "ГОТОВ"
+        sc.launch(Dispatchers.IO) {
+          NativeApi.post("/api/panic", JSONObject(), 2000)
         }
       }
     }
