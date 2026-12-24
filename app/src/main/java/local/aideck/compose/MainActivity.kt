@@ -31,6 +31,7 @@ private val Mono = FontFamily.Monospace
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     setContent { HybridDeck() }
   }
 }
@@ -47,6 +48,7 @@ private fun HybridDeck() {
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
     fileCb?.onReceiveValue(uris.toTypedArray()); fileCb = null
   }
+  androidx.activity.compose.BackHandler(enabled = webRef?.canGoBack() == true) { webRef?.goBack() }
   LaunchedEffect(Unit) {
     var trig = false
     while (true) {
@@ -85,6 +87,7 @@ private fun HybridDeck() {
               val req = DownloadManager.Request(Uri.parse(u)).setMimeType(m).setNotificationVisibility(1)
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(u, cd, m))
               (c.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+              android.widget.Toast.makeText(c, "Сохранение: " + URLUtil.guessFileName(u, cd, m), android.widget.Toast.LENGTH_SHORT).show()
             }
           }
           loadUrl(DeckApi.BASE); webRef = this
