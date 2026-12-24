@@ -4,6 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
+    signingConfigs {
+        getByName("debug") {
+            val kf = rootProject.file("aideck.jks")
+            if (kf.exists()) {
+                storeFile = kf
+                storePassword = System.getenv("KS_PASS") ?: "aideck2026"
+                keyAlias = "aideck"
+                keyPassword = System.getenv("KS_PASS") ?: "aideck2026"
+            }
+        }
+    }
     namespace = "local.aideck.compose"
     compileSdk = 35
     defaultConfig {
