@@ -2,14 +2,10 @@ package local.aideck.compose
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import java.net.URL
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -18,13 +14,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -32,17 +30,19 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import org.json.JSONObject
+import java.net.URL
 import java.net.URLEncoder
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun NativeDeckScreen() {
   val ctx = LocalContext.current
-  val sp = remember {
-    ctx.getSharedPreferences("aideck_v3", 0)
-  }
+  val sp = remember { ctx.getSharedPreferences("aideck_v3", 0) }
   val sc = rememberCoroutineScope()
+  val ids = remember {
+    listOf("01","02","03","04","05","06","07","08","09")
+  }
   var st by remember { mutableStateOf("ГОТОВ") }
-  var ram by remember { mutableStateOf("RAM --") }
+  var badge by remember { mutableStateOf("--G · --°C") }
   var llms by remember { mutableStateOf(listOf<String>()) }
   var selLlm by remember { mutableStateOf("") }
   var sds by remember { mutableStateOf(listOf<String>()) }
@@ -51,43 +51,23 @@ fun NativeDeckScreen() {
   }
   var prompt by remember { mutableStateOf("") }
   var reply by remember { mutableStateOf("") }
-  var drawP by remember { mutableStateOf("") }
   var bobCode by remember { mutableStateOf("") }
   var bobOut by remember { mutableStateOf("") }
+  var drawP by remember { mutableStateOf("") }
   var files by remember { mutableStateOf(listOf<String>()) }
   var fExt by remember { mutableStateOf("all") }
-  var webUrl by remember {
-    mutableStateOf("https://google.com")
-  }
+  var shCmd by remember { mutableStateOf("") }
+  var shOut by remember { mutableStateOf("") }
+  var webUrl by remember { mutableStateOf("https://google.com") }
   var styled by remember { mutableStateOf(true) }
   var wRef by remember { mutableStateOf<WebView?>(null) }
   var vDown by remember { mutableStateOf(false) }
-  var avBmp by remember {
-    mutableStateOf<Bitmap?>(null)
-  }
-  LaunchedEffect(Unit) {
-    val b = withContext(Dispatchers.IO) {
-      listOf(
-        "/files/avatar.png",
-        "/api/sys/file?name=avatar.png"
-      ).firstNotNullOfOrNull { u ->
-        runCatching {
-          URL(NativeApi.BASE + u).openStream().use {
-            BitmapFactory.decodeStream(it)
-          }
-        }.getOrNull()
-      }
-    }
-    avBmp = b
-  }
-
   var rms by remember { mutableFloatStateOf(0f) }
   var crtOff by remember { mutableStateOf(false) }
+  var avBmp by remember { mutableStateOf<Bitmap?>(null) }
   var folded by remember {
     mutableStateOf(
-      listOf("07", "08", "09").filter {
-        sp.getBoolean("f_$it", true)
-      }.toSet()
+      ids.filter { sp.getBoolean("f_$it", it != "04") }.toSet()
     )
   }
   fun tog(k: String) {
@@ -95,8 +75,7 @@ fun NativeDeckScreen() {
     sp.edit().putBoolean("f_$k", k in folded).apply()
   }
   fun shortM(v: String): String {
-    val n = v.substringAfterLast('/')
-      .substringBeforeLast('.')
+    val n = v.substringAfterLast('/').substringBeforeLast('.')
     if (n.isEmpty()) return "--"
     if (n.startsWith("online", true)) return "ONLINE"
     return n.take(9).uppercase()
@@ -135,26 +114,28 @@ fun NativeDeckScreen() {
     onDispose { voice.cancel(); NativeApi.cancelChat() }
   }
   LaunchedEffect(Unit) {
+    avBmp = withContext(Dispatchers.IO) {
+      runCatching {
+        URL("${NativeApi.BASE}/files/avatar.png?v=1")
+          .openStream().use { BitmapFactory.decodeStream(it) }
+      }.getOrNull()
+    }
     while (true) {
       val d = withContext(Dispatchers.IO) {
         NativeApi.get("/api/status", 1800)
       }
       if (d != null) {
-        d.optJSONObject("mem")?.let { m ->
-          val a = m.optDouble("avail")
-          val t = m.optDouble("total")
-          ram = "RAM $a/${t}G"
-        }
+        val m = d.optJSONObject("mem")
+        val av = m?.optDouble("avail") ?: 0.0
+        val tp = d.optString("temp", "--")
+        val dk = d.optString("disk", "--")
+        badge = "${av}G · ${tp}°C · ${dk}%"
         d.optJSONArray("llms")?.let { la ->
-          llms = (0 until la.length()).map {
-            la.getString(it)
-          }
+          llms = (0 until la.length()).map { la.getString(it) }
         }
         if (selLlm.isEmpty()) selLlm = d.optString("sel")
         d.optJSONArray("sds")?.let { sa ->
-          sds = (0 until sa.length()).map {
-            sa.getString(it)
-          }
+          sds = (0 until sa.length()).map { sa.getString(it) }
         }
       }
       delay(3000)
@@ -184,121 +165,53 @@ fun NativeDeckScreen() {
       .padding(8.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp)
   ) {
-    Text(
-      "[ AI-DECK // V3 ] $ram", color = DkAmb,
-      fontFamily = Mono, fontSize = 11.sp,
-      fontWeight = FontWeight.Bold
-    )
     Row(
-      Modifier.fillMaxWidth()
-        .background(DkPan, cutShape(12f))
-        .border(1.dp, DkBrd, cutShape(12f))
-        .padding(8.dp),
+      Modifier.fillMaxWidth().background(DkPan, tagShape(8f))
+        .border(1.dp, DkBrd, tagShape(8f))
+        .drawBehind {
+          drawRect(DkAmb, size = androidx.compose.ui.geometry.Size(5f, size.height))
+        }
+        .padding(start = 10.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
       Arrangement.SpaceBetween,
       Alignment.CenterVertically
     ) {
+      Text(
+        "[ AI-DECK // 8090 ] TERMUX-NODE",
+        color = DkAmb, fontFamily = Mono,
+        fontSize = 10.sp, fontWeight = FontWeight.Bold
+      )
+      Text(
+        badge, color = DkCyn, fontFamily = Mono,
+        fontSize = 8.sp, maxLines = 1,
+        modifier = Modifier.background(DkWell)
+          .border(1.dp, DkBrd).padding(4.dp, 2.dp)
+      )
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(3.dp)
+    ) {
+      ids.forEach { id ->
+        Box(
+          Modifier.weight(1f).height(26.dp)
+            .background(if (id !in folded) Color(0xFF2B210B) else DkWell)
+            .border(1.dp, if (id !in folded) DkAmb else DkAmbDim)
+            .clickable { tog(id) },
+          Alignment.Center
+        ) {
+          Text(id, color = DkTxt, fontFamily = Mono, fontSize = 9.sp)
+        }
+      }
       Box(
-        Modifier.size(116.dp, 132.dp)
-          .background(DkWell, cutShape(10f))
-          .border(1.dp, DkAmbDim, cutShape(10f))
-          .drawBehind {
-            drawLine(
-              DkCyn, Offset(0f, size.height - 3f),
-              Offset(size.width, size.height - 3f), 6f
-            )
+        Modifier.width(24.dp).height(26.dp)
+          .background(DkWell).border(1.dp, DkAmb)
+          .clickable {
+            val allF = folded.size < ids.size
+            folded = if (allF) ids.toSet() else emptySet()
+            ids.forEach { sp.edit().putBoolean("f_$it", allF).apply() }
           },
         Alignment.Center
-      ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          val bm = avBmp
-          if (bm != null) {
-            Image(
-              bm.asImageBitmap(), null,
-              Modifier.fillMaxSize(),
-              contentScale = ContentScale.Crop
-            )
-          } else {
-            Text("AI", color = DkAmb,
-              fontFamily = Mono, fontSize = 18.sp,
-              fontWeight = FontWeight.Bold)
-          }
-          Text(st, color = DkCyn, fontFamily = Mono, fontSize = 8.sp, maxLines = 1)
-        }
-      }
-      Box(
-        Modifier.width(92.dp).height(110.dp)
-          .background(DkPan, cutShape(10f))
-          .border(1.dp, DkBrd, cutShape(10f))
-          .padding(6.dp)
-      ) {
-        Column(
-          Modifier.fillMaxSize(),
-          Arrangement.SpaceBetween,
-          Alignment.CenterHorizontally
-        ) {
-          Row(
-            Modifier.fillMaxWidth().height(16.dp),
-            Arrangement.SpaceEvenly,
-            Alignment.Bottom
-          ) {
-            listOf(0.4f, 0.9f, 0.6f, 1f, 0.5f, 0.8f).forEach { k ->
-              val h = if (vDown) (4f + 12f * (k * 0.4f + rms * 0.6f)) else 4f
-              Box(
-                Modifier.width(5.dp).height(h.dp)
-                  .background(if (vDown) DkAmb else DkBrd)
-              )
-            }
-          }
-          DeckKey(
-            "СТОП",
-            Modifier.fillMaxWidth().height(24.dp),
-            border = Color(0xFFE05A47),
-            textCol = Color(0xFFF87171)
-          ) {
-            NativeApi.cancelChat(); voice.cancel(); st = "ГОТОВ"
-          }
-          Text(
-            shortM(selLlm), color = DkCyn,
-            fontFamily = Mono, fontSize = 8.sp, maxLines = 1,
-            modifier = Modifier.fillMaxWidth()
-              .background(DkWell)
-              .border(1.dp, DkBrd)
-              .clickable {
-                if (llms.isNotEmpty()) {
-                  val i = (llms.indexOf(selLlm) + 1) % llms.size
-                  val nx = llms[i]; selLlm = nx
-                  sc.launch(Dispatchers.IO) {
-                    val b = JSONObject()
-                      .put("model", nx).put("llm", nx)
-                    NativeApi.post("/api/llm/switch", b)
-                  }
-                }
-              }.padding(vertical = 2.dp, horizontal = 4.dp)
-          )
-          Box(Modifier.fillMaxWidth()) {
-            Text(
-              "8", color = DkMut,
-              fontFamily = Mono, fontSize = 8.sp,
-              modifier = Modifier.padding(start = 6.dp)
-            )
-          }
-        }
-      }
-      TriVoiceKey(
-        down = vDown, rms = rms,
-        onDown = {
-          val p = Manifest.permission.RECORD_AUDIO
-          val ok = ContextCompat.checkSelfPermission(ctx, p) ==
-            PackageManager.PERMISSION_GRANTED
-          if (!ok) { micAsk.launch(p); return@TriVoiceKey }
-          vDown = true; st = "СЛУШАЮ..."; voice.start()
-        },
-        onUp = { c ->
-          vDown = false
-          if (c) { voice.cancel(); st = "ГОТОВ" }
-          else { st = "РАСПОЗНАЮ..."; voice.stop() }
-        }
-      )
+      ) { Text("-", color = DkAmb, fontFamily = Mono, fontSize = 11.sp) }
     }
     Row(
       Modifier.fillMaxWidth(),
@@ -315,7 +228,7 @@ fun NativeDeckScreen() {
         }
       )
       DeckKey(
-        "ПОВТОР TTS", Modifier.weight(1f),
+        "ПОВТОР TTS", Modifier.weight(1f).height(32.dp),
         border = DkAmbDim, textCol = DkAmb
       ) {
         if (reply.isNotEmpty()) {
@@ -326,173 +239,111 @@ fun NativeDeckScreen() {
         }
       }
     }
-    val allIds = listOf("01","02","03","04","05","08")
-    DeckSection("01", "SYS-CTRL", "01" in folded, { tog("01") }) {
-      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        DeckKey("СВЕРНУТЬ ВСЕ", Modifier.weight(1f)) {
-          folded = allIds.toSet()
-          allIds.forEach { sp.edit().putBoolean("f_$it", true).apply() }
-        }
-        DeckKey("РАЗВЕРНУТЬ", Modifier.weight(1f)) {
-          folded = emptySet()
-          allIds.forEach { sp.edit().putBoolean("f_$it", false).apply() }
-        }
-      }
-      Spacer(Modifier.height(4.dp))
-      DeckKey(
-        "СТОП ВСЁ", Modifier.fillMaxWidth(),
-        border = Color(0xFFE05A47), textCol = Color(0xFFF87171)
+    Row(
+      Modifier.fillMaxWidth().background(DkPan, cutShape(12f))
+        .border(1.dp, DkBrd, cutShape(12f)).padding(8.dp),
+      Arrangement.SpaceBetween,
+      Alignment.CenterVertically
+    ) {
+      Box(
+        Modifier.size(112.dp, 132.dp)
+          .clip(RoundedCornerShape(10.dp))
+          .background(DkWell)
+          .border(1.dp, DkCyn, RoundedCornerShape(10.dp))
+          .drawBehind {
+            drawLine(
+              DkCyn, Offset(0f, size.height - 3f),
+              Offset(size.width, size.height - 3f), 10f
+            )
+          },
+        Alignment.Center
       ) {
-        NativeApi.cancelChat(); voice.cancel(); st = "ГОТОВ"
-        sc.launch(Dispatchers.IO) {
-          NativeApi.post("/api/panic", JSONObject(), 2000)
+        val bm = avBmp
+        if (bm != null) {
+          Image(
+            bm.asImageBitmap(), null,
+            Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+          )
+        } else {
+          Text("AI", color = DkAmb, fontFamily = Mono, fontSize = 18.sp)
         }
       }
-    }
-    DeckSection("02", "CHAT", "02" in folded, { tog("02") }) {
-      OutlinedTextField(
-        prompt, { prompt = it },
-        label = { Text("Запрос", fontFamily = Mono) },
-        modifier = Modifier.fillMaxWidth()
+      EqPanel(
+        active = vDown || st == "ДУМАЕТ...",
+        rms = rms,
+        modelTag = shortM(selLlm),
+        onStop = {
+          NativeApi.cancelChat(); voice.cancel(); st = "ГОТОВ"
+        },
+        onCycleModel = {
+          if (llms.isNotEmpty()) {
+            val nx = llms[(llms.indexOf(selLlm) + 1) % llms.size]
+            selLlm = nx
+            sc.launch(Dispatchers.IO) {
+              val b = JSONObject().put("model", nx).put("llm", nx)
+              NativeApi.post("/api/llm/switch", b)
+            }
+          }
+        }
       )
-      OutlinedButton(shape = tagShape(10f), onClick = { sendChat(prompt) }) {
-        Text("ОТПРАВИТЬ", fontFamily = Mono, fontSize = 11.sp)
-      }
-      if (reply.isNotEmpty()) {
-        Text(reply, color = DkTxt, fontFamily = Mono, fontSize = 12.sp)
-      }
-    }
-    DeckSection("03", "IMG-SD", "03" in folded, { tog("03") }) {
-      var op by remember { mutableStateOf(false) }
-      Box {
-        OutlinedButton(shape = tagShape(10f), onClick = { op = true }) {
+      Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+          Modifier.width(102.dp).background(DkWell, tagShape(6f))
+            .border(1.dp, DkAmbDim, tagShape(6f))
+            .padding(vertical = 4.dp),
+          Alignment.Center
+        ) {
           Text(
-            selSd.ifEmpty { "SD по умолчанию" },
-            fontFamily = Mono, fontSize = 10.sp
+            "■ $st", color = DkAmb, fontFamily = Mono,
+            fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1
           )
         }
-        DropdownMenu(op, { op = false }) {
-          (listOf("") + sds).forEach { m ->
-            DropdownMenuItem(
-              text = {
-                Text(
-                  m.ifEmpty { "SD по умолчанию" },
-                  fontSize = 11.sp
-                )
-              },
-              onClick = {
-                selSd = m; op = false
-                sp.edit().putString("sdm", m).apply()
-                sc.launch(Dispatchers.IO) {
-                  val b = JSONObject().put("sd_model", m)
-                  NativeApi.post("/api/sd/model", b, 3000)
-                }
-              }
-            )
+        Spacer(Modifier.height(6.dp))
+        TriVoiceKey(
+          down = vDown, rms = rms,
+          onDown = {
+            val p = Manifest.permission.RECORD_AUDIO
+            val ok = ContextCompat.checkSelfPermission(ctx, p) ==
+              PackageManager.PERMISSION_GRANTED
+            if (!ok) { micAsk.launch(p); return@TriVoiceKey }
+            vDown = true; st = "СЛУШАЮ"; voice.start()
+          },
+          onUp = { c ->
+            vDown = false
+            if (c) { voice.cancel(); st = "ГОТОВ" }
+            else { st = "РАСПОЗНАЮ"; voice.stop() }
           }
-        }
-      }
-      OutlinedTextField(
-        drawP, { drawP = it },
-        label = { Text("EN prompt", fontFamily = Mono) },
-        modifier = Modifier.fillMaxWidth()
-      )
-      OutlinedButton(shape = tagShape(10f), onClick = {
-        sc.launch(Dispatchers.IO) {
-          val b = JSONObject().put("prompt", drawP)
-            .put("name", "img").put("sd_model", selSd)
-            .put("size", "512").put("steps", "4")
-            .put("cfg", "1.0")
-          NativeApi.post("/api/draw", b, 5000)
-        }
-      }) {
-        Text("В ОЧЕРЕДЬ SD", fontFamily = Mono, fontSize = 11.sp)
+        )
       }
     }
-    DeckSection("04", "3D-BOB", "04" in folded, { tog("04") }) {
-      OutlinedTextField(
-        bobCode, { bobCode = it },
-        label = { Text("Код .pipe", fontFamily = Mono) },
-        modifier = Modifier.fillMaxWidth()
-      )
-      OutlinedButton(shape = tagShape(10f), onClick = {
-        sc.launch(Dispatchers.IO) {
-          val b = JSONObject().put("name", "part")
-            .put("fmt", "stl").put("code", bobCode)
-            .put("render", true).put("fix", false)
-          val r = NativeApi.post("/api/bob", b)
-          withContext(Dispatchers.Main) {
-            bobOut = r?.optString("out").orEmpty()
-          }
-        }
-      }) {
-        Text("СОБРАТЬ STL", fontFamily = Mono, fontSize = 11.sp)
+    Row(
+      Modifier.fillMaxWidth().height(72.dp)
+        .background(DkWell, tagShape(12f))
+        .border(1.dp, DkTxt, tagShape(12f))
+    ) {
+      Box(
+        Modifier.width(22.dp).fillMaxHeight().background(DkTxt),
+        Alignment.Center
+      ) {
+        Text(
+          "AT", color = DkBg, fontFamily = Mono,
+          fontSize = 8.sp, fontWeight = FontWeight.Bold
+        )
       }
-      if (bobOut.isNotEmpty()) {
-        Text(bobOut, color = DkCyn, fontSize = 10.sp)
+      Column(Modifier.weight(1f).padding(8.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+          Text("04 · IDLE", color = DkMut, fontFamily = Mono, fontSize = 8.sp)
+          Text("00%", color = DkMut, fontFamily = Mono, fontSize = 8.sp)
+        }
+        Spacer(Modifier.height(3.dp))
+        Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0xFF1F2326))) {
+          Box(Modifier.fillMaxWidth(0.14f).fillMaxHeight().background(DkAmb))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+          reply.ifEmpty { "КАНАЛ ГОТОВ..." },
+          color = DkTxt, fontFamily = Mono, fontSize = 11.sp, maxLines = 2
+        )
       }
     }
-    DeckSection("05", "FILES", "05" in folded, { tog("05") }) {
-      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf("all", "stl", "png", "wav").forEach { x ->
-          OutlinedButton(shape = tagShape(10f), 
-            onClick = {
-              fExt = x
-              sc.launch(Dispatchers.IO) {
-                val r = NativeApi.get("/api/files", 4000)
-                val a = r?.optJSONArray("files")
-                val ls = if (a == null) emptyList()
-                else (0 until a.length()).map {
-                  a.getString(it)
-                }
-                withContext(Dispatchers.Main) { files = ls }
-              }
-            },
-            contentPadding = PaddingValues(6.dp, 2.dp)
-          ) { Text(x.uppercase(), fontSize = 10.sp) }
-        }
-      }
-      files.filter {
-        fExt == "all" || it.endsWith(".$fExt", true)
-      }.take(20).forEach {
-        Text(it, color = DkTxt, fontFamily = Mono, fontSize = 10.sp)
-      }
-    }
-    DeckSection("08", "WEB", "08" in folded, { tog("08") }) {
-      OutlinedTextField(
-        webUrl, { webUrl = it },
-        modifier = Modifier.fillMaxWidth()
-      )
-      val load = {
-        val th = if (styled) "1" else "0"
-        val enc = URLEncoder.encode(webUrl, "UTF-8")
-        val u = "${NativeApi.BASE}/api/proxy?theme=$th&url=$enc"
-        wRef?.loadUrl(u)
-      }
-      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedButton(shape = tagShape(10f), onClick = { load() }) {
-          Text("ОТКРЫТЬ", fontSize = 10.sp)
-        }
-        OutlinedButton(shape = tagShape(10f), onClick = { styled = !styled; load() }) {
-          Text("СТИЛЬ", fontSize = 10.sp)
-        }
-        OutlinedButton(shape = tagShape(10f), onClick = {
-          val u = Uri.parse(webUrl)
-          ctx.startActivity(Intent(Intent.ACTION_VIEW, u))
-        }) { Text("↗", fontSize = 10.sp) }
-      }
-      AndroidView(
-        modifier = Modifier.fillMaxWidth().height(340.dp),
-        factory = { c ->
-          WebView(c).apply {
-            settings.javaScriptEnabled = true
-            webViewClient = WebViewClient()
-            val enc = URLEncoder.encode(webUrl, "UTF-8")
-            loadUrl("${NativeApi.BASE}/api/proxy?theme=1&url=$enc")
-            wRef = this
-          }
-        }
-      )
-    }
-  }
-}
