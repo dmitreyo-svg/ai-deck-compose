@@ -26,7 +26,7 @@ class VoiceBridge(
     r.setRecognitionListener(object : RecognitionListener {
       override fun onReadyForSpeech(p: Bundle?) {}
       override fun onBeginningOfSpeech() {}
-      override fun onRmsChanged(v: Float) {}
+      override fun onRmsChanged(v: Float) { if (sid != sessionId || delivered) return; val now = SystemClock.uptimeMillis(); if (now - lastRmsAt < 45L) return; lastRmsAt = now; val n = ((v + 2f) / 12f).coerceIn(0f, 1f); web.evaluateJavascript("window.__voiceRms&&window.__voiceRms($n)", null) }
       override fun onBufferReceived(b: ByteArray?) {}
       override fun onEndOfSpeech() {}
       override fun onEvent(t: Int, p: Bundle?) {}
