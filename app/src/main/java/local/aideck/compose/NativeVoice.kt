@@ -1,0 +1,85 @@
+package local.aideck.compose
+import android.content.Context
+import android.content.Intent
+import android.os.*
+import android.speech.*
+class NativeVoice(
+  private val ctx: Context,
+  private val onRms: (Float) -> Unit,
+  private val onPart: (String) -> Unit,
+  private val onDone: (String) -> Unit
+) {
+  private val h = Handler(Looper.getMainLooper())
+  private var sr: SpeechRecognizer? = null
+  private var sid = 0
+  private var sent = false
+  private var last = ""
+  private var rmsAt = 0L
+  fun start() = h.post {
+    cancel()
+    val id = ++sid; sent = false; last = ""
+    if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+      onDone(""); return@post
+    }
+    val r = SpeechRecognizer.createSpeechRecognizer(ctx)
+    sr = r
+    r.setRecognitionListener(object : RecognitionListener {
+      override fun onReadyForSpeech(p: Bundle?) {}
+      override fun onBeginningOfSpeech() {}
+      override fun onBufferReceived(b: ByteArray?) {}
+      override fun onEndOfSpeech() {}
+      override fun onEvent(t: Int, p: Bundle?) {}
+      override fun onRmsChanged(v: Float) {
+        if (id != sid || sent) return
+        val now = SystemClock.uptimeMillis()
+        if (now - rmsAt < 45L) return
+        rmsAt = now
+        onRms(((v + 1f) / 6.5f).coerceIn(0f, 1f))
+      }
+      override fun onPartialResults(b: Bundle?) {
+        if (id != sid) return
+        val t = pick(b)
+        if (t.isNotEmpty()) { last = t; onPart(t) }
+      }
+      override fun onResults(b: Bundle?) {
+        if (id != sid || sent) return
+        sent = true
+        val t = pick(b).ifEmpty { last }
+        kill(); onDone(t)
+      }
+      override fun onError(e: Int) {
+        if (id != sid || sent) return
+        sent = true; val fb = last; kill(); onDone(fb)
+      }
+    })
+    val k = RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+    val i = Intent(k)
+      .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+      .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+    r.startListening(i)
+  }
+  fun stop() = h.post {
+    val r = sr ?: return@post
+    val id = sid
+    runCatching { r.stopListening() }
+    h.postDelayed({
+      if (id == sid && !sent) {
+        sent = true; val fb = last; kill(); onDone(fb)
+      }
+    }, 1100L)
+  }
+  fun cancel() = h.post {
+    sid++; sent = true; last = ""; onRms(0f); kill()
+  }
+  private fun kill() {
+    sr?.let {
+      runCatching { it.cancel() }
+      runCatching { it.destroy() }
+    }
+    sr = null
+  }
+  private fun pick(b: Bundle?): String =
+    b?.getStringArrayList(
+      SpeechRecognizer.RESULTS_RECOGNITION
+    )?.firstOrNull()?.trim().orEmpty()
+}
