@@ -66,23 +66,6 @@ private fun HybridDeck() {
     }
   }
   Column(Modifier.fillMaxSize().background(Bg).windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
-    Row(Modifier.fillMaxWidth().background(Panel).border(1.dp, Amber).padding(8.dp, 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-      Text("[ AI-DECK // 8090 ] TERMUX-NODE", color = Amber, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-      Box(Modifier.background(Well).border(1.dp, if (warn) Amber else Cyan).padding(5.dp, 2.dp)) {
-        Text(badge, color = if (warn) Amber else Cyan, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 9.sp)
-      }
-    }
-    Row(Modifier.fillMaxWidth().background(Bg).padding(4.dp), Arrangement.spacedBy(3.dp)) {
-      (1..9).forEach { n ->
-        Box(Modifier.weight(1f).background(Well).border(1.dp, AmberDim).clickable {
-          webRef?.evaluateJavascript("(()=>{const b=[...document.querySelectorAll('.box')].find(x=>x.innerText.includes('0$n //'));if(b){b.classList.remove('folded');b.scrollIntoView({behavior:'smooth'});}})()", null)
-        }.padding(vertical = 6.dp), Alignment.Center) { Text("%02d".format(n), color = Amber, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 10.sp) }
-      }
-      Box(Modifier.width(28.dp).background(Well).border(1.dp, Amber).clickable {
-        allOpen = !allOpen
-        webRef?.evaluateJavascript("if(typeof foldAll==='function')foldAll(${!allOpen})", null)
-      }.padding(vertical = 6.dp), Alignment.Center) { Text(if (allOpen) "−" else "+", color = Amber, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 10.sp) }
-    }
     if (ready) {
       AndroidView(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { c ->
         WebView(c).apply {
