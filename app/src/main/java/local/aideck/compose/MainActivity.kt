@@ -151,27 +151,6 @@ private fun DeckRoot() {
     LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Well).padding(6.dp)) { item { Text(rep, color = Ink, fontFamily = Mono, fontSize = 11.sp) } }
   }
 }
-@Composable private fun M02(log: (String) -> Unit) {
-  val sc = rememberCoroutineScope(); val clip = LocalClipboardManager.current
-  var q by remember { mutableStateOf("") }; var rep by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
-  var voice by remember { mutableStateOf("ru_RU-irina-medium.onnx") }; var prof by remember { mutableStateOf("general") }
-  Column(Modifier.fillMaxSize().background(Panel).border(1.dp, AmberDim).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      Btn("ИРИНА", Cyan, Cyan) { voice = "ru_RU-irina-medium.onnx" }; Btn("РУСЛАН", Cyan, Cyan) { voice = "ru_RU-ruslan-medium.onnx" }
-      listOf("general" to "ЧАТ", "code" to "КОД", "bob" to "BOB", "sd" to "SD").forEach { (pr, lb) -> Btn(lb, if (prof == pr) Amber else AmberDim, Amber) { prof = pr } }
-    }
-    OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Запрос...") })
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      Btn(if (busy) "..." else "ОТПРАВИТЬ", Cyan, Cyan, Modifier.weight(1f)) { val t = q.trim(); if (!busy && t.isNotEmpty()) { busy = true; sc.launch { val r = withContext(Dispatchers.IO) { DeckApi.postJson("/api/chat", JSONObject().put("prompt", t).put("profile", prof).put("image", ""), 120000) }; rep = r.optString("reply").ifBlank { r.optString("error", r.toString()) }; busy = false; log("CHAT OK") } } }
-      Btn("ОЧИСТИТЬ", AmberDim, Ink) { q = ""; rep = ""; sc.launch(Dispatchers.IO) { DeckApi.postJson("/api/chat/clear") } }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      Btn("КОПИРОВАТЬ", Cyan, Cyan) { clip.setText(AnnotatedString(rep)); log("COPIED") }
-      Btn("ОЗВУЧИТЬ", Amber, Amber) { if (rep.isNotBlank()) sc.launch(Dispatchers.IO) { val fn = DeckApi.postJson("/api/tts", JSONObject().put("text", rep.take(800)).put("voice", voice)).optString("file"); if (fn.isNotBlank()) playHub(fn) } }
-    }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Well).padding(6.dp)) { item { Text(rep, color = Ink, fontFamily = Mono, fontSize = 11.sp) } }
-  }
-}
 @Composable private fun M03(log: (String) -> Unit) {
   val sc = rememberCoroutineScope(); var ro by remember { mutableStateOf("20") }; var ri by remember { mutableStateOf("10") }; var h by remember { mutableStateOf("15") }; var out by remember { mutableStateOf("") }
   val v = (ro.toDoubleOrNull() ?: 0.0).let { a -> (ri.toDoubleOrNull() ?: 0.0).let { b -> if (a > b) PI * (a * a - b * b) * (h.toDoubleOrNull() ?: 0.0) / 1000.0 else 0.0 } }
