@@ -69,4 +69,13 @@ class VoiceBridge(private val web: WebView, private val askMic: () -> Unit) {
   private fun destroyNow() { sr?.let { runCatching { it.cancel() }; runCatching { it.destroy() } }; sr = null }
   private fun best(b: Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
   private fun emit(fn: String, t: String) { web.evaluateJavascript("window.$fn&&window.$fn(${JSONObject.quote(t)})", null) }
+  @JavascriptInterface fun exit() = h.post {
+    sessionId++; delivered = true; lastPartial = ""; destroyNow()
+    val act = (web.context as? android.content.ContextWrapper)?.let {
+      var c: android.content.Context? = it
+      while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+      c as? android.app.Activity
+    }
+    act?.finishAndRemoveTask()
+  }
 }
