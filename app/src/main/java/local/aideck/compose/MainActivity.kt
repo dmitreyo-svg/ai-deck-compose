@@ -112,6 +112,92 @@ private fun DeckRoot() {
   }
 }
 
+@Composable private fun M01(log: (String) -> Unit) {
+  val sc = rememberCoroutineScope(); var info by remember { mutableStateOf("") }
+  Column(Modifier.fillMaxSize().background(Panel).border(1.dp, AmberDim).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text("[01 // SYS-CTRL]", color = Amber, fontFamily = Mono, fontSize = 11.sp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      listOf("1.7b" to "1.7B", "coder" to "CODER", "gemma4" to "4B", "online" to "ONLINE", "online-code" to "ON-CODE").forEach { (m, lb) ->
+        Btn(lb, AmberDim, Amber, Modifier.weight(1f)) { sc.launch { info = withContext(Dispatchers.IO) { DeckApi.postJson("/api/llm/switch", JSONObject().put("mode", m)).toString() }; log("LLM -> $m") } }
+      }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Btn("СТАРТ", Lime, Lime, Modifier.weight(1f)) { sc.launch(Dispatchers.IO) { info = DeckApi.postJson("/api/llm/start").toString() } }
+      Btn("СТОП LLM", AmberDim, Ink, Modifier.weight(1f)) { sc.launch(Dispatchers.IO) { info = DeckApi.postJson("/api/llm/stop").toString() } }
+      Btn("СТОП ЗАДАЧУ", Danger, Danger, Modifier.weight(1f)) { sc.launch(Dispatchers.IO) { info = DeckApi.postJson("/api/job/stop").toString() } }
+    }
+    Btn("БЭКАП СКРИПТОВ", Amber, Amber, Modifier.fillMaxWidth()) { sc.launch { info = withContext(Dispatchers.IO) { DeckApi.postJson("/api/backup").toString() }; log("BACKUP DONE") } }
+    Text(info, color = Lime, fontFamily = Mono, fontSize = 10.sp)
+  }
+}
+@Composable private fun M02(log: (String) -> Unit) {
+  val sc = rememberCoroutineScope(); val clip = LocalClipboardManager.current
+  var q by remember { mutableStateOf("") }; var rep by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+  var voice by remember { mutableStateOf("ru_RU-irina-medium.onnx") }; var prof by remember { mutableStateOf("general") }
+  Column(Modifier.fillMaxSize().background(Panel).border(1.dp, AmberDim).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      Btn("ИРИНА", Cyan, Cyan) { voice = "ru_RU-irina-medium.onnx" }; Btn("РУСЛАН", Cyan, Cyan) { voice = "ru_RU-ruslan-medium.onnx" }
+      listOf("general" to "ЧАТ", "code" to "КОД", "bob" to "BOB", "sd" to "SD").forEach { (pr, lb) -> Btn(lb, if (prof == pr) Amber else AmberDim, Amber) { prof = pr } }
+    }
+    OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Запрос...") })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Btn(if (busy) "..." else "ОТПРАВИТЬ", Cyan, Cyan, Modifier.weight(1f)) { val t = q.trim(); if (!busy && t.isNotEmpty()) { busy = true; sc.launch { val r = withContext(Dispatchers.IO) { DeckApi.postJson("/api/chat", JSONObject().put("prompt", t).put("profile", prof).put("image", ""), 120000) }; rep = r.optString("reply").ifBlank { r.optString("error", r.toString()) }; busy = false; log("CHAT OK") } } }
+      Btn("ОЧИСТИТЬ", AmberDim, Ink) { q = ""; rep = ""; sc.launch(Dispatchers.IO) { DeckApi.postJson("/api/chat/clear") } }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Btn("КОПИРОВАТЬ", Cyan, Cyan) { clip.setText(AnnotatedString(rep)); log("COPIED") }
+      Btn("ОЗВУЧИТЬ", Amber, Amber) { if (rep.isNotBlank()) sc.launch(Dispatchers.IO) { val fn = DeckApi.postJson("/api/tts", JSONObject().put("text", rep.take(800)).put("voice", voice)).optString("file"); if (fn.isNotBlank()) playHub(fn) } }
+    }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Well).padding(6.dp)) { item { Text(rep, color = Ink, fontFamily = Mono, fontSize = 11.sp) } }
+  }
+}
+@Composable private fun M02(log: (String) -> Unit) {
+  val sc = rememberCoroutineScope(); val clip = LocalClipboardManager.current
+  var q by remember { mutableStateOf("") }; var rep by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+  var voice by remember { mutableStateOf("ru_RU-irina-medium.onnx") }; var prof by remember { mutableStateOf("general") }
+  Column(Modifier.fillMaxSize().background(Panel).border(1.dp, AmberDim).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      Btn("ИРИНА", Cyan, Cyan) { voice = "ru_RU-irina-medium.onnx" }; Btn("РУСЛАН", Cyan, Cyan) { voice = "ru_RU-ruslan-medium.onnx" }
+      listOf("general" to "ЧАТ", "code" to "КОД", "bob" to "BOB", "sd" to "SD").forEach { (pr, lb) -> Btn(lb, if (prof == pr) Amber else AmberDim, Amber) { prof = pr } }
+    }
+    OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Запрос...") })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Btn(if (busy) "..." else "ОТПРАВИТЬ", Cyan, Cyan, Modifier.weight(1f)) { val t = q.trim(); if (!busy && t.isNotEmpty()) { busy = true; sc.launch { val r = withContext(Dispatchers.IO) { DeckApi.postJson("/api/chat", JSONObject().put("prompt", t).put("profile", prof).put("image", ""), 120000) }; rep = r.optString("reply").ifBlank { r.optString("error", r.toString()) }; busy = false; log("CHAT OK") } } }
+      Btn("ОЧИСТИТЬ", AmberDim, Ink) { q = ""; rep = ""; sc.launch(Dispatchers.IO) { DeckApi.postJson("/api/chat/clear") } }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Btn("КОПИРОВАТЬ", Cyan, Cyan) { clip.setText(AnnotatedString(rep)); log("COPIED") }
+      Btn("ОЗВУЧИТЬ", Amber, Amber) { if (rep.isNotBlank()) sc.launch(Dispatchers.IO) { val fn = DeckApi.postJson("/api/tts", JSONObject().put("text", rep.take(800)).put("voice", voice)).optString("file"); if (fn.isNotBlank()) playHub(fn) } }
+    }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Well).padding(6.dp)) { item { Text(rep, color = Ink, fontFamily = Mono, fontSize = 11.sp) } }
+  }
+}
+@Composable private fun M03(log: (String) -> Unit) {
+  val sc = rememberCoroutineScope(); var ro by remember { mutableStateOf("20") }; var ri by remember { mutableStateOf("10") }; var h by remember { mutableStateOf("15") }; var out by remember { mutableStateOf("") }
+  val v = (ro.toDoubleOrNull() ?: 0.0).let { a -> (ri.toDoubleOrNull() ?: 0.0).let { b -> if (a > b) PI * (a * a - b * b) * (h.toDoubleOrNull() ?: 0.0) / 1000.0 else 0.0 } }
+  Column(Modifier.fillMaxSize().background(Panel).border(1.dp, AmberDim).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) { OutlinedTextField(ro, { ro = it }, Modifier.weight(1f)); OutlinedTextField(ri, { ri = it }, Modifier.weight(1f)); OutlinedTextField(h, { h = it }, Modifier.weight(1f)) }
+    Text("pipe($ro, $ri, $h) · %.2f см³".format(v), color = Cyan, fontFamily = Mono, fontSize = 10.sp)
+    Btn("СОБРАТЬ STL", Cyan, Cyan, Modifier.fillMaxWidth()) { sc.launch { out = withContext(Dispatchers.IO) { DeckApi.postJson("/api/bob", JSONObject().put("name", "part").put("fmt", "stl").put("code", "pipe($ro, $ri, $h)").put("render", true).put("fix", false), 90000).optString("out") }; log("STL DONE") } }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Well).padding(6.dp)) { item { Text(out, color = Lime, fontFamily = Mono, fontSize = 10.sp) } }
+  }
+}
+@Composable private fun M04(log: (String) -> Unit) {
+  val sc = rememberCoroutineScope(); var pr by remember { mutableStateOf("") }; var st by remember { mutableStateOf("") }
+  Column(Modifier.fillMaxSize().background(Panel).border(1.dp, AmberDim).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    OutlinedTextField(pr, { pr = it }, Modifier.fillMaxWidth(), placeholder = { Text("Prompt EN") })
+    Btn("В ОЧЕРЕДЬ DRAW.SH", Amber, Amber, Modifier.fillMaxWidth()) { sc.launch { st = withContext(Dispatchers.IO) { DeckApi.postJson("/api/draw", JSONObject().put("prompt", pr).put("name", "img").put("sd_model", "").put("size", "512").put("steps", "4").put("cfg", "1.0")).toString() }; log("QUEUED") } }
+    Text(st, color = Cyan, fontFamily = Mono, fontSize = 10.sp)
+  }
+}
+@Composable private fun M05(log: (String) -> Unit) {
+  val sc = rememberCoroutineScope(); var txt by remember { mutableStateOf("") }
+  LaunchedEffect(Unit) { txt = withContext(Dispatchers.IO) { DeckApi.getRaw("/api/sys/storage").orEmpty() } }
+  Column(Modifier.fillMaxSize().background(Panel).border(1.dp, AmberDim).padding(8.dp)) { Btn("ОБНОВИТЬ", Cyan, Cyan) { sc.launch { txt = withContext(Dispatchers.IO) { DeckApi.getRaw("/api/sys/storage").orEmpty() }; log("OK") } }; LazyColumn(Modifier.weight(1f).fillMaxWidth()) { item { Text(txt, color = Ink, fontFamily = Mono, fontSize = 10.sp) } } }
+}
+@Composable private fun M06(log: (String) -> Unit) { val sc = rememberCoroutineScope(); Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { Btn("IRINA", AmberDim, Amber, Modifier.weight(1f)) { sc.launch(Dispatchers.IO) { DeckApi.postJson("/api/avatar/select", JSONObject().put("who", "irina")) }; log("IRINA") }; Btn("RUSLAN", AmberDim, Amber, Modifier.weight(1f)) { sc.launch(Dispatchers.IO) { DeckApi.postJson("/api/avatar/select", JSONObject().put("who", "ruslan")) }; log("RUSLAN") } } }
+@Composable private fun M07(log: (String) -> Unit) { val sc = rememberCoroutineScope(); var q by remember { mutableStateOf("") }; var r by remember { mutableStateOf("") }; Column(Modifier.fillMaxSize().padding(8.dp)) { Row { OutlinedTextField(q, { q = it }, Modifier.weight(1f)); Btn("НАЙТИ", Amber, Amber) { sc.launch { r = withContext(Dispatchers.IO) { DeckApi.getRaw("/api/sys/search?q=" + DeckApi.enc(q)).orEmpty() }; log("HF OK") } } }; LazyColumn(Modifier.weight(1f)) { item { Text(r, color = Cyan, fontFamily = Mono, fontSize = 10.sp) } } } }
+
 @Composable private fun M08(log: (String) -> Unit) {
  val sc = rememberCoroutineScope(); var u by remember { mutableStateOf("") }; var r by remember { mutableStateOf("") }
  Column(Modifier.fillMaxSize().background(Panel).border(1.dp, AmberDim).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
