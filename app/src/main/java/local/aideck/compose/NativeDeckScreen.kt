@@ -17,6 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -164,44 +166,88 @@ fun NativeDeckScreen() {
       fontWeight = FontWeight.Bold
     )
     Row(
-      Modifier.fillMaxWidth().background(DkPan)
-        .border(1.dp, DkBrd).padding(8.dp),
+      Modifier.fillMaxWidth()
+        .background(DkPan, cutShape(12f))
+        .border(1.dp, DkBrd, cutShape(12f))
+        .padding(8.dp),
       Arrangement.SpaceBetween,
       Alignment.CenterVertically
     ) {
-      Column(
-        Modifier.width(96.dp).border(1.dp, DkBrd)
-          .padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-      ) {
-        Text(st, color = DkCyn, fontFamily = Mono, fontSize = 9.sp)
-        Spacer(Modifier.height(4.dp))
-        Button(
-          onClick = {
-            NativeApi.cancelChat(); voice.cancel()
-            st = "ГОТОВ"
+      Box(
+        Modifier.size(82.dp, 98.dp)
+          .background(DkWell, cutShape(10f))
+          .border(1.dp, DkAmbDim, cutShape(10f))
+          .drawBehind {
+            drawLine(
+              DkCyn, Offset(0f, size.height - 3f),
+              Offset(size.width, size.height - 3f), 6f
+            )
           },
-          contentPadding = PaddingValues(4.dp),
-          modifier = Modifier.fillMaxWidth().height(26.dp)
-        ) { Text("СТОП", fontFamily = Mono, fontSize = 9.sp) }
-        Spacer(Modifier.height(4.dp))
-        Text(
-          shortM(selLlm), color = DkCyn,
-          fontFamily = Mono, fontSize = 9.sp,
-          modifier = Modifier.clickable {
-            if (llms.isNotEmpty()) {
-              val i = (llms.indexOf(selLlm) + 1) % llms.size
-              val nx = llms[i]; selLlm = nx
-              sc.launch(Dispatchers.IO) {
-                val b = JSONObject()
-                  .put("model", nx)
-                  .put("llm", nx)
-                NativeApi.post("/api/llm/switch", b)
-              }
+        Alignment.Center
+      ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Text("AI", color = DkAmb, fontFamily = Mono, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+          Text(st, color = DkCyn, fontFamily = Mono, fontSize = 8.sp, maxLines = 1)
+        }
+      }
+      Box(
+        Modifier.width(92.dp).height(110.dp)
+          .background(DkPan, cutShape(10f))
+          .border(1.dp, DkBrd, cutShape(10f))
+          .padding(6.dp)
+      ) {
+        Column(
+          Modifier.fillMaxSize(),
+          Arrangement.SpaceBetween,
+          Alignment.CenterHorizontally
+        ) {
+          Row(
+            Modifier.fillMaxWidth().height(16.dp),
+            Arrangement.SpaceEvenly,
+            Alignment.Bottom
+          ) {
+            listOf(0.4f, 0.9f, 0.6f, 1f, 0.5f, 0.8f).forEach { k ->
+              val h = if (voiceDown) (4f + 12f * (k * 0.4f + rms * 0.6f)) else 4f
+              Box(
+                Modifier.width(5.dp).height(h.dp)
+                  .background(if (voiceDown) DkAmb else DkBrd)
+              )
             }
-          }.border(1.dp, DkBrd).padding(4.dp, 2.dp)
-        )
-        Text("8", color = Color.Gray, fontSize = 8.sp)
+          }
+          DeckKey(
+            "СТОП",
+            Modifier.fillMaxWidth().height(24.dp),
+            border = Color(0xFFE05A47),
+            textCol = Color(0xFFF87171)
+          ) {
+            NativeApi.cancelChat(); voice.cancel(); st = "ГОТОВ"
+          }
+          Text(
+            shortM(selLlm), color = DkCyn,
+            fontFamily = Mono, fontSize = 8.sp, maxLines = 1,
+            modifier = Modifier.fillMaxWidth()
+              .background(DkWell)
+              .border(1.dp, DkBrd)
+              .clickable {
+                if (llms.isNotEmpty()) {
+                  val i = (llms.indexOf(selLlm) + 1) % llms.size
+                  val nx = llms[i]; selLlm = nx
+                  sc.launch(Dispatchers.IO) {
+                    val b = JSONObject()
+                      .put("model", nx).put("llm", nx)
+                    NativeApi.post("/api/llm/switch", b)
+                  }
+                }
+              }.padding(vertical = 2.dp, horizontal = 4.dp)
+          )
+          Box(Modifier.fillMaxWidth()) {
+            Text(
+              "8", color = DkMut,
+              fontFamily = Mono, fontSize = 8.sp,
+              modifier = Modifier.padding(start = 6.dp)
+            )
+          }
+        }
       }
       TriVoiceKey(
         down = vDown, rms = rms,
@@ -219,22 +265,39 @@ fun NativeDeckScreen() {
         }
       )
     }
-    OffRocker(
-      onTap = { voice.cancel(); crtOff = true },
-      onHold = {
-        sc.launch(Dispatchers.IO) {
-          NativeApi.post("/api/shutdown", JSONObject(), 1500)
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(8.dp),
+      Alignment.CenterVertically
+    ) {
+      OffRocker(
+        onTap = { voice.cancel(); crtOff = true },
+        onHold = {
+          sc.launch(Dispatchers.IO) {
+            NativeApi.post("/api/shutdown", JSONObject(), 1500)
+          }
+          voice.cancel(); crtOff = true
         }
-        voice.cancel(); crtOff = true
+      )
+      DeckKey(
+        "ПОВТОР TTS", Modifier.weight(1f),
+        border = DkAmbDim, textCol = DkAmb
+      ) {
+        if (reply.isNotEmpty()) {
+          sc.launch(Dispatchers.IO) {
+            val b = JSONObject().put("text", reply.take(220))
+            NativeApi.post("/api/tts", b, 15000)
+          }
+        }
       }
-    )
+    }
     DeckSection("02", "CHAT", "02" in folded, { tog("02") }) {
       OutlinedTextField(
         prompt, { prompt = it },
         label = { Text("Запрос", fontFamily = Mono) },
         modifier = Modifier.fillMaxWidth()
       )
-      Button(onClick = { sendChat(prompt) }) {
+      OutlinedButton(shape = tagShape(10f), onClick = { sendChat(prompt) }) {
         Text("ОТПРАВИТЬ", fontFamily = Mono, fontSize = 11.sp)
       }
       if (reply.isNotEmpty()) {
@@ -244,7 +307,7 @@ fun NativeDeckScreen() {
     DeckSection("03", "IMG-SD", "03" in folded, { tog("03") }) {
       var op by remember { mutableStateOf(false) }
       Box {
-        OutlinedButton(onClick = { op = true }) {
+        OutlinedOutlinedButton(shape = tagShape(10f), onClick = { op = true }) {
           Text(
             selSd.ifEmpty { "SD по умолчанию" },
             fontFamily = Mono, fontSize = 10.sp
@@ -276,7 +339,7 @@ fun NativeDeckScreen() {
         label = { Text("EN prompt", fontFamily = Mono) },
         modifier = Modifier.fillMaxWidth()
       )
-      Button(onClick = {
+      OutlinedButton(shape = tagShape(10f), onClick = {
         sc.launch(Dispatchers.IO) {
           val b = JSONObject().put("prompt", drawP)
             .put("name", "img").put("sd_model", selSd)
@@ -294,7 +357,7 @@ fun NativeDeckScreen() {
         label = { Text("Код .pipe", fontFamily = Mono) },
         modifier = Modifier.fillMaxWidth()
       )
-      Button(onClick = {
+      OutlinedButton(shape = tagShape(10f), onClick = {
         sc.launch(Dispatchers.IO) {
           val b = JSONObject().put("name", "part")
             .put("fmt", "stl").put("code", bobCode)
@@ -314,7 +377,7 @@ fun NativeDeckScreen() {
     DeckSection("05", "FILES", "05" in folded, { tog("05") }) {
       Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf("all", "stl", "png", "wav").forEach { x ->
-          OutlinedButton(
+          OutlinedButton(shape = tagShape(10f), 
             onClick = {
               fExt = x
               sc.launch(Dispatchers.IO) {
@@ -349,13 +412,13 @@ fun NativeDeckScreen() {
         wRef?.loadUrl(u)
       }
       Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Button(onClick = { load() }) {
+        OutlinedButton(shape = tagShape(10f), onClick = { load() }) {
           Text("ОТКРЫТЬ", fontSize = 10.sp)
         }
-        OutlinedButton(onClick = { styled = !styled; load() }) {
+        OutlinedOutlinedButton(shape = tagShape(10f), onClick = { styled = !styled; load() }) {
           Text("СТИЛЬ", fontSize = 10.sp)
         }
-        OutlinedButton(onClick = {
+        OutlinedOutlinedButton(shape = tagShape(10f), onClick = {
           val u = Uri.parse(webUrl)
           ctx.startActivity(Intent(Intent.ACTION_VIEW, u))
         }) { Text("↗", fontSize = 10.sp) }
