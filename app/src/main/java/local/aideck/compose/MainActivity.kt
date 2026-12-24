@@ -90,6 +90,7 @@ private fun HybridDeck() {
               android.widget.Toast.makeText(c, "Сохранение: " + URLUtil.guessFileName(u, cd, m), android.widget.Toast.LENGTH_SHORT).show()
             }
           }
+          addJavascriptInterface(VoiceBridge(this), "AndroidVoice")
           loadUrl(DeckApi.BASE); webRef = this
         }
       })
