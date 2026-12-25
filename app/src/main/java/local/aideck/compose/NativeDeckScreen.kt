@@ -960,7 +960,7 @@ fun NativeDeckScreen() {
         }
       }
       AndroidView(
-        Modifier.fillMaxWidth().height(300.dp),
+        modifier = Modifier.fillMaxWidth().height(300.dp),
         factory = { c ->
           WebView(c).apply {
             settings.javaScriptEnabled = true
