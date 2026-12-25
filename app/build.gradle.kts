@@ -21,7 +21,7 @@ android {
         applicationId = "local.aideck.compose"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 10) + 10
         versionName = "2.0.0"
     }
     buildFeatures { compose = true }
