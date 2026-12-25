@@ -80,6 +80,32 @@ fun NativeDeckScreen() {
     if (n.startsWith("online", true)) return "ONLINE"
     return n.take(9).uppercase()
   }
+  fun cleanTts(raw: String): String {
+    var t = raw
+      .replace(Regex("```[\\s\(\\S\)]*?```"), " ")
+      .replace(Regex("`[^`\\n]+`"), " ")
+      .replace(Regex("\\[?DRAW:[^\\]\\n]*\\]?"), " ")
+      .replace(Regex("https?://\\S+"), " ")
+      .replace(Regex("[*_#>~]+"), " ")
+      .replace(Regex("\\s+"), " ").trim()
+    val lead = Regex(
+      "^(конечно|хорошо|да|привет|вот|итак)[!,.\\s—-]+",
+      RegexOption.IGNORE_CASE
+    )
+    while (lead.containsMatchIn(t)) {
+      t = lead.replace(t, "").trim()
+    }
+    return t.split(Regex("(?<=[.!?])\\s+"))
+      .take(2).joinToString(" ").take(220).trim()
+  }
+  fun speak(raw: String) {
+    val q = cleanTts(raw)
+    if (q.isEmpty()) return
+    sc.launch(Dispatchers.IO) {
+      val b = JSONObject().put("text", q)
+      NativeApi.post("/api/tts", b, 15000)
+    }
+  }
   fun sendChat(txt: String) {
     val q = txt.trim()
     if (q.isEmpty()) return
@@ -91,7 +117,7 @@ fun NativeDeckScreen() {
       val o = r?.optString("reply")
         ?.ifEmpty { r.optString("error") } ?: "Остановлено."
       withContext(Dispatchers.Main) {
-        reply = o; st = "ГОТОВ"
+        reply = o; st = "ГОТОВ"; speak(o)
       }
     }
   }
@@ -233,7 +259,7 @@ fun NativeDeckScreen() {
       ) {
         if (reply.isNotEmpty()) {
           sc.launch(Dispatchers.IO) {
-            val b = JSONObject().put("text", reply.take(220))
+            val b = JSONObject().put("text", cleanTts(reply))
             NativeApi.post("/api/tts", b, 15000)
           }
         }
