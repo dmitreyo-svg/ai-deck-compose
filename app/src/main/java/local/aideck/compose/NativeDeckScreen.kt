@@ -1018,4 +1018,3 @@ fun NativeDeckScreen() {
       }
     }
   }
-}
