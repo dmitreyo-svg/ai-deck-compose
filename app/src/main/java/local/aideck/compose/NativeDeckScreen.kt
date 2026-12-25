@@ -391,6 +391,34 @@ fun NativeDeckScreen() {
     }
     val h4 = "[04 // IMG-SD] · ГЕНЕРАЦИЯ КАРТИНОК"
     DeckSection(h4, bg("04"), "04" in folded, { tog("04") }) {
+      val ps = listOf(
+        "TURBO" to "turbo", "EPIC" to "epic",
+        "DREAM" to "dream", "ANIME" to "meina",
+        "BOOK" to "counterfeit", "GHOST" to "ghost",
+        "ONLINE" to "online"
+      )
+      ps.chunked(4).forEach { row ->
+        Row(
+          Modifier.fillMaxWidth(),
+          Arrangement.spacedBy(4.dp)
+        ) {
+          row.forEach { (lbl, key) ->
+            DeckKey(lbl, Modifier.weight(1f)) {
+              val m = if (key == "online") "online"
+              else sds.firstOrNull {
+                it.contains(key, true)
+              } ?: key
+              selSd = m
+              sp.edit().putString("sdm", m).apply()
+              sc.launch(Dispatchers.IO) {
+                val b = JSONObject().put("sd_model", m)
+                NativeApi.post("/api/sd/model", b, 3000)
+              }
+            }
+          }
+        }
+        Spacer(Modifier.height(4.dp))
+      }
       var op by remember { mutableStateOf(false) }
       Box {
         DeckKey(selSd.ifEmpty { "SD ПО УМОЛЧАНИЮ" }) {
