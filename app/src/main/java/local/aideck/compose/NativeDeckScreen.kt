@@ -50,6 +50,9 @@ fun NativeDeckScreen() {
     mutableStateOf(sp.getString("sdm", "") ?: "")
   }
   var prompt by remember { mutableStateOf("") }
+  var ttsOn by remember { mutableStateOf(true) }
+  var vWho by remember { mutableStateOf("Ирина (ж)") }
+  var prof by remember { mutableStateOf("Чат") }
   var reply by remember { mutableStateOf("") }
   var bobCode by remember { mutableStateOf("") }
   var bobOut by remember { mutableStateOf("") }
@@ -116,7 +119,7 @@ fun NativeDeckScreen() {
   }
   fun speak(raw: String) {
     val q = cleanTts(raw)
-    if (q.isEmpty()) return
+    if (!ttsOn || q.isEmpty()) return
     sc.launch(Dispatchers.IO) {
       val b = JSONObject().put("text", q)
       NativeApi.post("/api/tts", b, 15000)
@@ -526,12 +529,111 @@ fun NativeDeckScreen() {
     }
     val h2 = "[02 // CHAT-CODE] · ЧАТ, КОД И TTS"
     DeckSection(h2, bg("02"), "02" in folded, { tog("02") }) {
+      var vOp by remember { mutableStateOf(false) }
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(6.dp),
+        Alignment.CenterVertically
+      ) {
+        Box(Modifier.weight(1f)) {
+          DeckKey("$vWho  ⌄", Modifier.fillMaxWidth(), DkBrd) {
+            vOp = true
+          }
+          DropdownMenu(vOp, { vOp = false }) {
+            listOf("Ирина (ж)", "Руслан (м)").forEach { v ->
+              DropdownMenuItem(
+                text = { Text(v, fontSize = 11.sp) },
+                onClick = { vWho = v; vOp = false }
+              )
+            }
+          }
+        }
+        val tb = if (ttsOn) DkAmb else DkAmbDim
+        DeckKey(
+          if (ttsOn) "✓ ОЗВУЧИВАТЬ" else "ОЗВУЧИВАТЬ",
+          border = tb,
+          textCol = if (ttsOn) DkAmb else DkMut
+        ) { ttsOn = !ttsOn }
+      }
+      var pOp by remember { mutableStateOf(false) }
+      Box(Modifier.fillMaxWidth()) {
+        DeckKey("$prof  ⌄", Modifier.fillMaxWidth(), DkBrd) {
+          pOp = true
+        }
+        DropdownMenu(pOp, { pOp = false }) {
+          listOf("Чат", "Код", "3D .pipe", "SD промпт")
+            .forEach { pr ->
+              DropdownMenuItem(
+                text = { Text(pr, fontSize = 11.sp) },
+                onClick = { prof = pr; pOp = false }
+              )
+            }
+        }
+      }
       OutlinedTextField(
-        prompt, { prompt = it }, Modifier.fillMaxWidth()
+        prompt, { prompt = it },
+        Modifier.fillMaxWidth().height(84.dp)
       )
-      Spacer(Modifier.height(4.dp))
-      DeckKey("ОТПРАВИТЬ", Modifier.fillMaxWidth(), DkAmb) {
-        sendChat(prompt)
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        DeckKey("+ ФОТО", border = DkCyn, textCol = DkCyn) {
+          st = "ФОТО В ЧАТЕ"
+        }
+        DeckKey("В РЕФ-ПРОМПТ", border = DkAmbDim, textCol = DkAmb) {
+          drawP = prompt
+          folded = folded - "04"
+        }
+      }
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(6.dp)
+      ) {
+        DeckKey("ОТПРАВИТЬ", Modifier.weight(1f), DkAmbDim, DkAmb) {
+          sendChat(prompt)
+        }
+        DeckKey("ОЧИСТИТЬ", Modifier.weight(1f), DkAmbDim, DkAmb) {
+          prompt = ""; reply = ""
+          sc.launch(Dispatchers.IO) {
+            NativeApi.post("/api/chat/clear", JSONObject(), 3000)
+          }
+        }
+      }
+      Box(
+        Modifier.fillMaxWidth().heightIn(min = 34.dp)
+          .background(DkWell).border(1.dp, DkBrd)
+          .drawBehind {
+            drawRect(
+              DkCyn,
+              size = androidx.compose.ui.geometry.Size(
+                4f, size.height
+              )
+            )
+          }.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
+      ) {
+        Text(
+          reply, color = DkTxt,
+          fontFamily = Mono, fontSize = 10.sp
+        )
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        DeckKey("КОПИРОВАТЬ", border = DkCyn, textCol = DkCyn) {
+          val cm = ctx.getSystemService(
+            android.content.ClipboardManager::class.java
+          )
+          val cd = android.content.ClipData.newPlainText(
+            "reply", reply
+          )
+          cm?.setPrimaryClip(cd)
+        }
+        DeckKey("ОЗВУЧИТЬ", border = DkAmbDim, textCol = DkAmb) {
+          speak(reply)
+        }
+      }
+      DeckKey(
+        "В 3D-BOB И СОБРАТЬ",
+        Modifier.fillMaxWidth(), DkAmbDim, DkAmb
+      ) {
+        if (reply.isNotEmpty()) bobCode = reply
+        folded = folded - "03"
       }
     }
     val h3 = "[03 // 3D-BOB] · 3D МОДЕЛИ .PIPE -> STL"
