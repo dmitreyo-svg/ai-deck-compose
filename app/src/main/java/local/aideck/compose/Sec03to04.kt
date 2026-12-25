@@ -19,6 +19,22 @@ fun Section03(d: DeckState) {
     var nm by remember { mutableStateOf("part") }
     var fmt by remember { mutableStateOf("stl") }
     var ren by remember { mutableStateOf(false) }
+    var pipes by remember {
+      mutableStateOf(listOf<String>())
+    }
+    var pOp by remember { mutableStateOf(false) }
+    val loadPipes = {
+      d.sc.launch(Dispatchers.IO) {
+        val r = NativeApi.get("/api/pipes", 3000)
+        val a = r?.optJSONArray("pipes")
+          ?: r?.optJSONArray("items")
+        val ls = if (a == null) emptyList()
+        else (0 until a.length()).map {
+          a.getString(it)
+        }
+        withContext(Dispatchers.Main) { pipes = ls }
+      }
+    }
     val buildBob = { code: String, fix: Boolean ->
       d.bobCode = code
       d.sc.launch(Dispatchers.IO) {
@@ -66,18 +82,37 @@ fun Section03(d: DeckState) {
       Modifier.fillMaxWidth(),
       Arrangement.spacedBy(6.dp)
     ) {
-      DeckKey("ШАБЛОНЫ .PIPE", Modifier.weight(1f),
-        DkBrd) {
-        d.sc.launch(Dispatchers.IO) {
-          NativeApi.get("/api/pipes", 3000)
+      Box(Modifier.weight(1f)) {
+        DeckKey("ШАБЛОНЫ .PIPE (${pipes.size})",
+          Modifier.fillMaxWidth(), DkBrd) {
+          if (pipes.isEmpty()) loadPipes()
+          pOp = true
+        }
+        DropdownMenu(pOp, { pOp = false }) {
+          pipes.forEach { fn ->
+            DropdownMenuItem(
+              text = { Text(fn, fontSize = 10.sp) },
+              onClick = {
+                pOp = false
+                nm = fn.removeSuffix(".pipe")
+                d.sc.launch(Dispatchers.IO) {
+                  val e = java.net.URLEncoder
+                    .encode(fn, "UTF-8")
+                  val u = "/api/pipe?name=$e"
+                  val r = NativeApi.get(u, 4000)
+                  val c = r?.optString("code")
+                    .orEmpty()
+                  withContext(Dispatchers.Main) {
+                    if (c.isNotEmpty()) d.bobCode = c
+                  }
+                }
+              }
+            )
+          }
         }
       }
       DeckKey("ОБНОВИТЬ", border = DkAmbDim,
-        textCol = DkAmb) {
-        d.sc.launch(Dispatchers.IO) {
-          NativeApi.get("/api/pipes", 3000)
-        }
-      }
+        textCol = DkAmb) { loadPipes() }
     }
     DeckKey(
       "СОХРАНИТЬ .PIPE", Modifier.fillMaxWidth(),
