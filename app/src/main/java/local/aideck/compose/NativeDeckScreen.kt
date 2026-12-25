@@ -372,11 +372,27 @@ fun NativeDeckScreen() {
         Alignment.Center
       ) {
         Text(
-          "AT", color = DkBg, fontFamily = Mono,
-          fontSize = 8.sp, fontWeight = FontWeight.Bold
+          "AT // 04_32", color = DkBg,
+          fontFamily = Mono, fontSize = 7.sp,
+          fontWeight = FontWeight.Bold, maxLines = 1,
+          softWrap = false,
+          modifier = Modifier.graphicsLayer(
+            rotationZ = -90f
+          )
         )
       }
-      Column(Modifier.weight(1f).padding(8.dp)) {
+      Column(
+        Modifier.weight(1f).fillMaxHeight()
+          .drawBehind {
+            val w = size.width; val h = size.height
+            for (r in 0..2) for (c in 0..r) {
+              drawCircle(
+                DkTxt.copy(0.8f), 1.8f,
+                Offset(w - 10f - c * 6f, h - 8f - (2 - r) * 6f)
+              )
+            }
+          }.padding(8.dp)
+      ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
           Text("04 · IDLE", color = DkMut, fontFamily = Mono, fontSize = 8.sp)
           Text("00%", color = DkMut, fontFamily = Mono, fontSize = 8.sp)
@@ -630,7 +646,7 @@ fun NativeDeckScreen() {
       }
     }
     DeckSection("// 07 // MODEL-HUB", "HF SEARCH",
-      "07" in folded, { tog("07") }) {
+      "07" in folded, { tog("07") }, DkCyn) {
       OutlinedTextField(
         hfQ, { hfQ = it }, Modifier.fillMaxWidth()
       )
@@ -685,7 +701,7 @@ fun NativeDeckScreen() {
       }
     }
     DeckSection("// 08 // WEB-DECK", "LIVE VIEW",
-      "08" in folded, { tog("08") }) {
+      "08" in folded, { tog("08") }, DkCyn) {
       OutlinedTextField(
         webUrl, { webUrl = it }, Modifier.fillMaxWidth()
       )
@@ -718,7 +734,7 @@ fun NativeDeckScreen() {
       )
     }
     DeckSection("// 09 // TERMUX-SH", "SHELL",
-      "09" in folded, { tog("09") }) {
+      "09" in folded, { tog("09") }, DkCyn) {
       OutlinedTextField(
         shCmd, { shCmd = it }, Modifier.fillMaxWidth()
       )

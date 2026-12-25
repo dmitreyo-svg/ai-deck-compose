@@ -78,6 +78,7 @@ fun DeckSection(
   badge: String,
   folded: Boolean,
   onToggle: () -> Unit,
+  stripe: Color = DkAmb,
   body: @Composable ColumnScope.() -> Unit
 ) {
   val sh = remember { tagShape(12f) }
@@ -86,7 +87,7 @@ fun DeckSection(
       .background(DkPan, sh)
       .border(1.dp, Color(0xFF25292C), sh)
       .drawBehind {
-        drawRect(DkAmb, size = androidx.compose.ui.geometry.Size(5f, size.height))
+        drawRect(stripe, size = androidx.compose.ui.geometry.Size(5f, size.height))
       }
       .padding(start = 12.dp, end = 10.dp, top = 9.dp, bottom = 9.dp)
   ) {
@@ -127,6 +128,18 @@ fun EqPanel(
     Modifier.width(88.dp).height(132.dp)
       .background(DkPan, cutShape(10f))
       .border(1.dp, if (active) DkAmb else DkBrd, cutShape(10f))
+      .drawBehind {
+        val c = DkTxt.copy(0.65f)
+        val w = size.width; val h = size.height
+        drawRect(c, Offset(4f, 4f), androidx.compose.ui.geometry.Size(12f, 2f))
+        drawRect(c, Offset(4f, 4f), androidx.compose.ui.geometry.Size(2f, 12f))
+        drawRect(c, Offset(w - 16f, 4f), androidx.compose.ui.geometry.Size(12f, 2f))
+        drawRect(c, Offset(w - 6f, 4f), androidx.compose.ui.geometry.Size(2f, 12f))
+        drawRect(c, Offset(4f, h - 6f), androidx.compose.ui.geometry.Size(12f, 2f))
+        drawRect(c, Offset(4f, h - 16f), androidx.compose.ui.geometry.Size(2f, 12f))
+        drawRect(c, Offset(w - 16f, h - 6f), androidx.compose.ui.geometry.Size(12f, 2f))
+        drawRect(c, Offset(w - 6f, h - 16f), androidx.compose.ui.geometry.Size(2f, 12f))
+      }
       .padding(6.dp),
     Arrangement.SpaceBetween,
     Alignment.CenterHorizontally
