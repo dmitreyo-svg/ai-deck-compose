@@ -45,15 +45,16 @@ fun cutShape(c: Float = 12f) = GenericShape { s, _ ->
 fun octShape(c: Float = 8f) =
   androidx.compose.foundation.shape.GenericShape {
     z, _ ->
-    moveTo(c, 0f)
-    lineTo(z.width - c, 0f)
-    lineTo(z.width, c)
-    lineTo(z.width, z.height - c)
-    lineTo(z.width - c, z.height)
-    lineTo(c, z.height)
-    lineTo(0f, z.height - c)
-    lineTo(0f, c)
-    close()
+    val k = c * android.content.res.Resources.getSystem().displayMetrics.density
+    moveTo(k, 0f)
+    lineTo(z.width - k, 0f)
+    lineTo(z.width, k)
+    lineTo(z.width, z.height - k)
+    lineTo(z.width - k, z.height)
+    lineTo(k, z.height)
+    lineTo(0f, z.height - k)
+    lineTo(0f, k)
+    klose()
   }
 
 fun boxShape(c: Float = 34f) = GenericShape { s, _ ->
@@ -106,13 +107,14 @@ fun DeckSection(
 ) {
   val sh = remember {
     GenericShape { sz, _ ->
-      val c = 28f
+    val k = c * android.content.res.Resources.getSystem().displayMetrics.density
+      val k = 28f
       moveTo(0f, 0f)
       lineTo(sz.width, 0f)
       lineTo(sz.width, sz.height)
-      lineTo(c, sz.height)
-      lineTo(0f, sz.height - c)
-      close()
+      lineTo(k, sz.height)
+      lineTo(0f, sz.height - k)
+      klose()
     }
   }
   val titleCol = if (head.startsWith("// ")) {

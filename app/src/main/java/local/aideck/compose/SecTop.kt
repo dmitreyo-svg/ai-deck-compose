@@ -67,22 +67,26 @@ fun SecTop(d: DeckState) {
     Arrangement.spacedBy(3.dp)
   ) {
     d.ids.forEach { id ->
-      val on = id !in d.folded
-      val sh = tagShape(6f)
+      val cut = with(androidx.compose.ui.platform.LocalDensity.current) { 7.dp.toPx() }
+      val sh = tagShape(7f)
       Box(
-        Modifier.weight(1f).height(26.dp)
-          .background(if (on) DkPan else DkWell, sh)
-          .border(1.dp, if (on) DkAmb else DkBrd, sh)
+        Modifier.weight(1f).height(28.dp)
+          .background(androidx.compose.ui.graphics.Color(0xFF1B1F21), sh)
+          .border(1.dp, DkMut, sh)
           .clickable { d.tog(id) },
         Alignment.Center
       ) {
         Text(id, color = DkAmb, fontFamily = Mono,
-          fontSize = 9.sp)
+          fontSize = 10.sp,
+          fontWeight = FontWeight.Bold)
       }
     }
+    val mCut = with(androidx.compose.ui.platform.LocalDensity.current) { 7.dp.toPx() }
+    val mSh = tagShape(7f)
     Box(
-      Modifier.width(24.dp).height(26.dp)
-        .background(DkWell).border(1.dp, DkAmb)
+      Modifier.weight(1f).height(28.dp)
+        .background(androidx.compose.ui.graphics.Color(0xFF1B1F21), mSh)
+        .border(1.dp, DkAmb, mSh)
         .clickable {
           val allF = d.folded.size < d.ids.size
           d.folded = if (allF) d.ids.toSet()
@@ -220,10 +224,20 @@ fun SecTop(d: DeckState) {
       )
     }
   }
+  val dlgCut = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.toPx() }
+  val dlgSh = androidx.compose.foundation.shape.GenericShape {
+    z, _ ->
+    moveTo(0f, 0f)
+    lineTo(z.width, 0f)
+    lineTo(z.width, z.height - dlgCut)
+    lineTo(z.width - dlgCut, z.height)
+    lineTo(0f, z.height)
+    close()
+  }
   Row(
     Modifier.fillMaxWidth().height(72.dp)
-      .background(DkWell, tagShape(12f))
-      .border(1.dp, DkTxt, tagShape(12f))
+      .background(DkWell, dlgSh)
+      .border(1.dp, DkTxt, dlgSh)
   ) {
     Box(
       Modifier.width(22.dp).fillMaxHeight()
@@ -284,7 +298,7 @@ fun SecTop(d: DeckState) {
       ) {
         Box(
           Modifier.fillMaxWidth(if (busy) (pct / 100f).coerceIn(0.12f, 1f) else 0.14f)
-            .fillMaxHeight().background(DkAmb)
+            .fillMaxHeight().background(if (busy) DkCyn else DkAmb)
         )
       }
       Spacer(Modifier.height(6.dp))
