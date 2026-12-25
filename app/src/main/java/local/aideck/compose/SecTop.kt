@@ -242,21 +242,21 @@ fun SecTop(d: DeckState) {
           }
         }.padding(8.dp)
     ) {
+      val busy = "ДУМАЕТ" in d.st ||
+        "СЛУШАЮ" in d.st
+      var blk by remember { mutableStateOf(true) }
+      var pct by remember { mutableIntStateOf(0) }
+      LaunchedEffect(busy) {
+        while (true) {
+          blk = !blk
+          pct = if (busy) (pct + 7) % 100 else 0
+          delay(480)
+        }
+      }
       Row(
         Modifier.fillMaxWidth(),
         Arrangement.SpaceBetween
       ) {
-        val busy = "ДУМАЕТ" in d.st ||
-          "СЛУШАЮ" in d.st
-        var blk by remember { mutableStateOf(true) }
-        var pct by remember { mutableIntStateOf(0) }
-        LaunchedEffect(busy) {
-          while (true) {
-            blk = !blk
-            pct = if (busy) (pct + 7) % 100 else 0
-            delay(480)
-          }
-        }
         Text(if (busy) "04 · ${d.st}" else "04 · IDLE",
           color = if (busy) DkAmb else DkMut,
           fontFamily = Mono, fontSize = 8.sp)
