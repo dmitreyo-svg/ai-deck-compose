@@ -73,6 +73,9 @@ fun NativeDeckScreen() {
   var rms by remember { mutableFloatStateOf(0f) }
   var crtOff by remember { mutableStateOf(false) }
   var avBmp by remember { mutableStateOf<Bitmap?>(null) }
+  var skin by remember {
+    mutableStateOf(sp.getString("skin", "DECK") ?: "DECK")
+  }
   var folded by remember {
     mutableStateOf(
       ids.filter { sp.getBoolean("f_$it", it != "04") }.toSet()
@@ -574,8 +577,52 @@ fun NativeDeckScreen() {
     }
     val h6 = "[06 // SETTINGS] · НАСТРОЙКИ ТЕМ И UI"
     DeckSection(h6, bg("06"), "06" in folded, { tog("06") }) {
-      Text("Скин: DECK · Шрифт: CyberDeck",
+      Text("СКИН: $skin · ШРИФТ: CyberDeck",
         color = DkMut, fontFamily = Mono, fontSize = 10.sp)
+      Spacer(Modifier.height(4.dp))
+      val sks = listOf(
+        "DECK", "SCAN", "CORP", "CRT",
+        "MAJOR", "FUI", "PAPER"
+      )
+      sks.chunked(4).forEach { row ->
+        Row(
+          Modifier.fillMaxWidth(),
+          Arrangement.spacedBy(4.dp)
+        ) {
+          row.forEach { k ->
+            val bd = if (skin == k) DkAmb else DkAmbDim
+            DeckKey(k, Modifier.weight(1f), bd) {
+              skin = k
+              sp.edit().putString("skin", k).apply()
+            }
+          }
+        }
+        Spacer(Modifier.height(4.dp))
+      }
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(4.dp)
+      ) {
+        listOf("ИРИНА" to "irina", "РУСЛАН" to "ruslan")
+          .forEach { (lbl, who) ->
+            DeckKey("АВАТАР: $lbl", Modifier.weight(1f)) {
+              sc.launch(Dispatchers.IO) {
+                val b = JSONObject().put("who", who)
+                NativeApi.post("/api/avatar/select", b, 4000)
+                val u = "${NativeApi.BASE}/files/avatar.png?t=" +
+                  System.currentTimeMillis()
+                val bm = runCatching {
+                  URL(u).openStream().use {
+                    BitmapFactory.decodeStream(it)
+                  }
+                }.getOrNull()
+                withContext(Dispatchers.Main) {
+                  if (bm != null) avBmp = bm
+                }
+              }
+            }
+          }
+      }
     }
     DeckSection("// 07 // MODEL-HUB", "HF SEARCH",
       "07" in folded, { tog("07") }) {
