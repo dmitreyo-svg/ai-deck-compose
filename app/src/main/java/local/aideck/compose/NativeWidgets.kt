@@ -224,7 +224,7 @@ fun EqPanel(
         Offset(size.width, size.height), 1.4.dp.toPx())
       val bh = 3.2.dp.toPx()
       drawRect(DkCyn, Offset(0f, size.height - bh),
-        Size(size.width, bh))
+        androidx.compose.ui.geometry.Size(size.width, bh))
       for (i in 0 until 4) {
         val x0 = i * cw + gap
         val x1 = (i + 1) * cw - gap
