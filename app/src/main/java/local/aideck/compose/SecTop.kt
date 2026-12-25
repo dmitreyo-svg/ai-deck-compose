@@ -151,14 +151,14 @@ fun SecTop(d: DeckState) {
       }
       Spacer(Modifier.height(6.dp))
       Text(
-        d.reply.ifEmpty { androidx.compose.ui.text.buildAnnotatedString {
-          append("КАНАЛ ГОТОВ...  ")
+        androidx.compose.ui.text.buildAnnotatedString {
+          append(d.reply.ifEmpty { "КАНАЛ ГОТОВ...  " })
           pushStyle(androidx.compose.ui.text.SpanStyle(color = DkAmb.copy(
             alpha = if (blk) 1f else 0f
           )))
           append("▮")
           pop()
-        } },
+        },
         color = DkTxt, fontFamily = Mono,
         fontSize = 11.sp, maxLines = 2
       )

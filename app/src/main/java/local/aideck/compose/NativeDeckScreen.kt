@@ -45,22 +45,6 @@ fun NativeDeckScreen() {
     while (true) {
       val j = withContext(Dispatchers.IO) {
         NativeApi.get("/api/status", 1800)
-        val sg = NativeApi.get("/api/sys/storage", 1800)
-        if (sg != null && sg.has("rf")) {
-          val rf = sg.optDouble("rf", 0.0)
-          val ps = mutableListOf(
-            "%.1fG".format(java.util.Locale.US, rf)
-          )
-          if (sg.has("bt") && !sg.isNull("bt")) {
-            ps.add("${kotlin.math.round(sg.optDouble("bt")).toInt()}°C")
-          }
-          if (sg.has("bp") && !sg.isNull("bp")) {
-            ps.add("${sg.optInt("bp")}%")
-          }
-          withContext(Dispatchers.Main) {
-            d.badge = ps.joinToString(" · ")
-          }
-        }
       }
       if (j != null) {
         val m = j.optJSONObject("mem")
@@ -82,6 +66,23 @@ fun NativeDeckScreen() {
           }
         }
       }
+
+        val sg = NativeApi.get("/api/sys/storage", 1800)
+        if (sg != null && sg.has("rf")) {
+          val rf = sg.optDouble("rf", 0.0)
+          val ps = mutableListOf(
+            "%.1fG".format(java.util.Locale.US, rf)
+          )
+          if (sg.has("bt") && !sg.isNull("bt")) {
+            ps.add("${kotlin.math.round(sg.optDouble("bt")).toInt()}°C")
+          }
+          if (sg.has("bp") && !sg.isNull("bp")) {
+            ps.add("${sg.optInt("bp")}%")
+          }
+          withContext(Dispatchers.Main) {
+            d.badge = ps.joinToString(" · ")
+          }
+        }
       delay(3000)
     }
   }
