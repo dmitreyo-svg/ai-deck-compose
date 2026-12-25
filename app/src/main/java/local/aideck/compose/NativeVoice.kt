@@ -33,7 +33,7 @@ class NativeVoice(
     val r = SpeechRecognizer.createSpeechRecognizer(ctx)
     sr = r
     r.setRecognitionListener(object : RecognitionListener {
-      override fun onReadyForSpeech(p: Bundle?) {}
+      override fun onReadyForSpeech(p: Bundle?) { onPart("STT READY") }
       override fun onBeginningOfSpeech() {}
       override fun onBufferReceived(b: ByteArray?) {}
       override fun onEndOfSpeech() {}
@@ -70,6 +70,8 @@ class NativeVoice(
       .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE,
         ctx.packageName)
       .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+      .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
+      .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
       .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
     r.startListening(i)
   }
@@ -81,7 +83,7 @@ class NativeVoice(
       if (id == sid && !sent) {
         sent = true; val fb = last; kill(); onDone(fb)
       }
-    }, 1100L)
+    }, 3500L)
   }
   fun cancel() = h.post {
     sid++; sent = true; last = ""; onRms(0f); kill()
@@ -93,8 +95,13 @@ class NativeVoice(
     }
     sr = null
   }
-  private fun pick(b: Bundle?): String =
-    b?.getStringArrayList(
+  private fun pick(b: Bundle?): String {
+    val r = b?.getStringArrayList(
       SpeechRecognizer.RESULTS_RECOGNITION
     )?.firstOrNull()?.trim().orEmpty()
+    if (r.isNotEmpty()) return r
+    return b?.getStringArrayList(
+      "android.speech.extra.UNSTABLE_TEXT"
+    )?.joinToString(" ")?.trim().orEmpty()
+  }
 }
