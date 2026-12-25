@@ -56,6 +56,14 @@ fun NativeDeckScreen() {
   var drawP by remember { mutableStateOf("") }
   var files by remember { mutableStateOf(listOf<String>()) }
   var fExt by remember { mutableStateOf("all") }
+  var pvName by remember { mutableStateOf("") }
+  var pvBmp by remember {
+    mutableStateOf<Bitmap?>(null)
+  }
+  var mp by remember {
+    mutableStateOf<android.media.MediaPlayer?>(null)
+  }
+
   var shCmd by remember { mutableStateOf("") }
   var shOut by remember { mutableStateOf("") }
   var webUrl by remember { mutableStateOf("https://google.com") }
@@ -137,7 +145,10 @@ fun NativeDeckScreen() {
     ActivityResultContracts.RequestPermission()
   ) { ok -> st = if (ok) "ГОТОВ" else "НЕТ MIC" }
   DisposableEffect(Unit) {
-    onDispose { voice.cancel(); NativeApi.cancelChat() }
+    onDispose {
+      voice.cancel(); NativeApi.cancelChat()
+      runCatching { mp?.release() }
+    }
   }
   LaunchedEffect(Unit) {
     avBmp = withContext(Dispatchers.IO) {
@@ -502,9 +513,63 @@ fun NativeDeckScreen() {
       }
       files.filter {
         fExt == "all" || it.endsWith(".$fExt", true)
-      }.take(20).forEach {
-        Text(it, color = DkTxt, fontFamily = Mono,
-          fontSize = 9.sp)
+      }.take(20).forEach { fn ->
+        Text(
+          fn, color = DkTxt, fontFamily = Mono,
+          fontSize = 9.sp,
+          modifier = Modifier.fillMaxWidth()
+            .clickable {
+              pvName = fn
+              val enc = URLEncoder.encode(fn, "UTF-8")
+              val u = "${NativeApi.BASE}/files/$enc"
+              val low = fn.lowercase()
+              runCatching { mp?.release() }; mp = null
+              if (low.endsWith(".png") ||
+                low.endsWith(".jpg") ||
+                low.endsWith(".webp")
+              ) {
+                sc.launch(Dispatchers.IO) {
+                  val bm = runCatching {
+                    URL(u).openStream().use {
+                      BitmapFactory.decodeStream(it)
+                    }
+                  }.getOrNull()
+                  withContext(Dispatchers.Main) {
+                    pvBmp = bm
+                  }
+                }
+              } else if (low.endsWith(".wav") ||
+                low.endsWith(".mp3") ||
+                low.endsWith(".ogg")
+              ) {
+                pvBmp = null
+                runCatching {
+                  val pl = android.media.MediaPlayer()
+                  pl.setDataSource(u)
+                  pl.prepareAsync()
+                  pl.setOnPreparedListener { it.start() }
+                  mp = pl
+                }
+              }
+            }.padding(vertical = 3.dp)
+        )
+      }
+      val bmPv = pvBmp
+      if (bmPv != null) {
+        Spacer(Modifier.height(4.dp))
+        Text(pvName, color = DkCyn, fontSize = 8.sp)
+        Image(
+          bmPv.asImageBitmap(), null,
+          Modifier.fillMaxWidth().height(180.dp),
+          contentScale = ContentScale.Fit
+        )
+      }
+      if (mp != null) {
+        Spacer(Modifier.height(4.dp))
+        DeckKey("СТОП: $pvName", Modifier.fillMaxWidth()) {
+          runCatching { mp?.stop(); mp?.release() }
+          mp = null
+        }
       }
     }
     val h6 = "[06 // SETTINGS] · НАСТРОЙКИ ТЕМ И UI"
