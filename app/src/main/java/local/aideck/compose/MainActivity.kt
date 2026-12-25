@@ -24,6 +24,10 @@ class MainActivity : ComponentActivity() {
         .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
       startService(i)
     }
+    window.statusBarColor = 0xFFF5A623.toInt()
+    androidx.core.view.WindowCompat
+      .getInsetsController(window, window.decorView)
+      .isAppearanceLightStatusBars = true
     setContent { NativeDeckScreen() }
   }
 }

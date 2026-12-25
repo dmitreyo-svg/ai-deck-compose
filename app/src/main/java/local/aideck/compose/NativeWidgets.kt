@@ -361,7 +361,7 @@ fun TriVoiceKey(
         style = androidx.compose.ui.graphics.drawscope.Stroke(5.5f * sx, cap = StrokeCap.Round)
       )
       drawPath(tri, if (down) DkCyn.copy(alpha = 0.25f) else Color(0xFF1B1F21))
-      drawPath(tri, DkAmb.copy(alpha = 0.28f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx()))
+      drawPath(tri, (if (down) DkCyn else DkAmb).copy(alpha = if (down) 0.2f + rms * 0.45f else 0.28f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx()))
       drawPath(tri, DkAmb, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.6.dp.toPx()))
       drawPath(
         tri, if (down) DkAmb else DkTxt,

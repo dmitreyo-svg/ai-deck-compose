@@ -35,6 +35,9 @@ fun Section03(d: DeckState) {
         withContext(Dispatchers.Main) { pipes = ls }
       }
     }
+    LaunchedEffect("03" in d.folded) {
+      if ("03" !in d.folded) loadPipes()
+    }
     val buildBob = { code: String, fix: Boolean ->
       d.bobCode = code
       d.sc.launch(Dispatchers.IO) {
@@ -75,7 +78,11 @@ fun Section03(d: DeckState) {
       OutlinedTextField(nm, { nm = it },
         Modifier.weight(1f))
       DeckKey(fmt, Modifier.weight(1f), DkBrd) {
-        fmt = if (fmt == "stl") "obj" else "stl"
+        fmt = when (fmt) {
+          "stl" -> "glb"
+          "glb" -> "obj"
+          else -> "stl"
+        }
       }
     }
     val rl = if (ren) "☑ Превью (--render)"

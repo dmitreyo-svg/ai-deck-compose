@@ -32,7 +32,7 @@ fun SecTop(d: DeckState) {
       .background(DkPan, tagShape(8f))
       .border(1.dp, DkBrd, tagShape(8f))
       .drawBehind {
-        drawRect(DkAmb, size = Size(4.dp.toPx(), size.height))
+        drawRect(androidx.compose.ui.graphics.Color(0xFFA3E635), size = Size(4.dp.toPx(), size.height))
       }
       .padding(start = 10.dp, end = 6.dp,
         top = 7.dp, bottom = 7.dp),
@@ -57,14 +57,15 @@ fun SecTop(d: DeckState) {
   ) {
     d.ids.forEach { id ->
       val on = id !in d.folded
+      val sh = tagShape(6f)
       Box(
         Modifier.weight(1f).height(26.dp)
-          .background(if (on) DkAmbDim else DkWell)
-          .border(1.dp, if (on) DkAmb else DkAmbDim)
+          .background(if (on) DkPan else DkWell, sh)
+          .border(1.dp, if (on) DkAmb else DkBrd, sh)
           .clickable { d.tog(id) },
         Alignment.Center
       ) {
-        Text(id, color = DkTxt, fontFamily = Mono,
+        Text(id, color = DkAmb, fontFamily = Mono,
           fontSize = 9.sp)
       }
     }
@@ -245,9 +246,21 @@ fun SecTop(d: DeckState) {
         Modifier.fillMaxWidth(),
         Arrangement.SpaceBetween
       ) {
-        Text("04 · IDLE", color = DkMut,
+        val busy = "ДУМАЕТ" in d.st ||
+          "СЛУШАЮ" in d.st
+        var blk by remember { mutableStateOf(true) }
+        var pct by remember { mutableIntStateOf(0) }
+        LaunchedEffect(busy) {
+          while (true) {
+            blk = !blk
+            pct = if (busy) (pct + 7) % 100 else 0
+            delay(480)
+          }
+        }
+        Text(if (busy) "04 · ${d.st}" else "04 · IDLE",
+          color = if (busy) DkAmb else DkMut,
           fontFamily = Mono, fontSize = 8.sp)
-        Text("00%", color = DkMut,
+        Text("%02d%%".format(pct), color = DkMut,
           fontFamily = Mono, fontSize = 8.sp)
       }
       Spacer(Modifier.height(3.dp))
@@ -256,13 +269,13 @@ fun SecTop(d: DeckState) {
           .background(DkAmbDim)
       ) {
         Box(
-          Modifier.fillMaxWidth(0.14f)
+          Modifier.fillMaxWidth(if (busy) (pct / 100f).coerceIn(0.12f, 1f) else 0.14f)
             .fillMaxHeight().background(DkAmb)
         )
       }
       Spacer(Modifier.height(6.dp))
       Text(
-        d.reply.ifEmpty { "КАНАЛ ГОТОВ...  ▌" },
+        d.reply.ifEmpty { if (blk) "КАНАЛ ГОТОВ...  ▌" else "КАНАЛ ГОТОВ...   " },
         color = DkTxt, fontFamily = Mono,
         fontSize = 11.sp, maxLines = 2
       )

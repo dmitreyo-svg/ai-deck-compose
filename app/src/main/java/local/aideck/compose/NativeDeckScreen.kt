@@ -70,7 +70,7 @@ fun NativeDeckScreen() {
     }
   }
   val crt by animateFloatAsState(
-    if (d.crtOff) 1f else 0f, tween(560), label = "crt"
+    if (d.crtOff) 1f else 0f, tween(560, easing = CubicBezierEasing(0.2f, 0.85f, 0.32f, 1f)), label = "crt"
   )
   LaunchedEffect(d.crtOff) {
     if (d.crtOff) {
@@ -78,16 +78,25 @@ fun NativeDeckScreen() {
       d.closeApp()
     }
   }
-  val t1 = (crt / 0.55f).coerceIn(0f, 1f)
-  val t2 = ((crt - 0.55f) / 0.45f).coerceIn(0f, 1f)
-  val sy = (1f - t1 * 0.995f).coerceAtLeast(0.005f)
-  val sx = (1f - t2 * t2).coerceAtLeast(0f)
-  val beam = ((crt - 0.35f) / 0.25f).coerceIn(0f, 1f)
+  val sx = when {
+    crt < 0.45f -> 1f + 0.02f * (crt / 0.45f)
+    crt < 0.78f -> 1.02f -
+      1.004f * ((crt - 0.45f) / 0.33f)
+    else -> 0.016f * (1f - (crt - 0.78f) / 0.22f)
+  }.coerceAtLeast(0f)
+  val sy = when {
+    crt < 0.45f -> 1f - 0.991f * (crt / 0.45f)
+    crt < 0.78f -> 0.009f
+    else -> 0.009f * (1f - (crt - 0.78f) / 0.22f)
+  }.coerceAtLeast(0f)
+  val beam = (crt / 0.45f).coerceIn(0f, 1f)
   Column(
     Modifier.fillMaxSize().background(Color.Black)
       .graphicsLayer(
         scaleX = sx,
-        scaleY = sy
+        scaleY = sy,
+        alpha = if (crt < 0.78f) 1f
+        else (1f - (crt - 0.78f) / 0.22f).coerceIn(0f, 1f)
       )
       .drawWithContent {
         drawContent()

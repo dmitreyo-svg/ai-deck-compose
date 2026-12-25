@@ -335,9 +335,9 @@ fun Section07(d: DeckState) {
           "СКАЧАТЬ", border = DkCyn, textCol = DkCyn
         ) {
           d.sc.launch(Dispatchers.IO) {
-            val j = JSONObject().put("cat", d.hfCat)
-              .put("repo", id).put("id", id)
-            NativeApi.post("/api/sys/dl", j, 8000)
+            val e = URLEncoder.encode(id, "UTF-8")
+            val u = "/api/sys/dl?cat=${d.hfCat}&src=$e"
+            NativeApi.post(u, JSONObject(), 8000)
           }
         }
       }
@@ -415,7 +415,9 @@ fun Section09(d: DeckState) {
       d.sc.launch(Dispatchers.IO) {
         val j = JSONObject().put("cmd", cmd)
         val r = NativeApi.post("/api/sys/sh", j, 8000)
-        val o = r?.toString().orEmpty()
+        val o = r?.optString("out")
+          ?.ifEmpty { r.optString("error") }
+          ?: "нет ответа"
         withContext(Dispatchers.Main) { d.shOut = o }
       }
     }
