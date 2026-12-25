@@ -243,6 +243,21 @@ fun Section07(d: DeckState) {
     "// 07 // MODEL-HUB", "HF SEARCH",
     "07" in d.folded, { d.tog("07") }, DkCyn
   ) {
+    var dlSt by remember { mutableStateOf("") }
+    LaunchedEffect("07" in d.folded) {
+      while ("07" !in d.folded) {
+        val r = withContext(Dispatchers.IO) {
+          NativeApi.get("/api/sys/dl/status", 2500)
+        }
+        if (r != null) {
+          val tx = r.optString("text")
+            .ifEmpty { r.optString("status") }
+            .ifEmpty { r.optString("msg") }
+          if (tx.isNotEmpty()) dlSt = tx
+        }
+        delay(2000)
+      }
+    }
     val runHf = {
       d.sc.launch(Dispatchers.IO) {
         val e = URLEncoder.encode(d.hfQ, "UTF-8")
@@ -288,6 +303,10 @@ fun Section07(d: DeckState) {
           runHf()
         }
       }
+    }
+    if (dlSt.isNotEmpty()) {
+      Text(dlSt, color = DkCyn,
+        fontFamily = Mono, fontSize = 9.sp)
     }
     d.hfRes.take(12).forEach { id ->
       Text(
