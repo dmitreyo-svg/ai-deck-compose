@@ -212,7 +212,7 @@ fun SecTop(d: DeckState) {
   ) {
     Box(
       Modifier.width(22.dp).fillMaxHeight()
-        .background(Color(0xFFEAECEF)),
+        .background(androidx.compose.ui.graphics.Color(0xFFEAECEF)),
       Alignment.Center
     ) {
       Text(
