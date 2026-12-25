@@ -328,7 +328,7 @@ fun TriVoiceKey(
         gryArc, DkBrd,
         style = androidx.compose.ui.graphics.drawscope.Stroke(5.5f * sx, cap = StrokeCap.Round)
       )
-      drawPath(tri, if (down) Color(0xFF3B2606) else Color(0xFF1B1F21))
+      drawPath(tri, if (down) DkCyn.copy(alpha = 0.25f) else Color(0xFF1B1F21))
       drawPath(tri, DkAmb.copy(alpha = 0.28f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx()))
       drawPath(tri, DkAmb, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.6.dp.toPx()))
       drawPath(
@@ -337,7 +337,7 @@ fun TriVoiceKey(
       )
     }
     Text(
-      if (down) "СЛУШАЮ" else "ГОЛОС",
+      if (down) "СЛУШАЮ..." else "ГОЛОС",
       color = if (down) Color(0xFFFFD27A) else DkTxt,
       fontFamily = Mono, fontSize = 10.sp,
       fontWeight = FontWeight.Bold,
@@ -350,37 +350,93 @@ fun TriVoiceKey(
 @Composable
 fun OffRocker(onTap: () -> Unit, onHold: () -> Unit) {
   var t0 by remember { mutableLongStateOf(0L) }
-  Row(
-    Modifier.width(76.dp).height(32.dp)
-      .background(
-        Brush.horizontalGradient(
-          listOf(Color(0xFF5E151C), Color(0xFF24070A), Color(0xFF190507))
-        ),
-        tagShape(8f)
-      )
-      .border(1.5.dp, Color(0xFF6E1C24), tagShape(8f))
+  var dn by remember { mutableStateOf(false) }
+  val well = tagShape(9f)
+  val cap = tagShape(6f)
+  Box(
+    Modifier.width(80.dp).height(36.dp)
+      .background(Color(0xFF0E0405), well)
+      .border(1.5.dp, Color(0xFF2B090D), well)
+      .padding(3.dp)
       .pointerInteropFilter { e ->
         when (e.actionMasked) {
           MotionEvent.ACTION_DOWN -> {
+            dn = true
             t0 = System.currentTimeMillis(); true
           }
           MotionEvent.ACTION_UP -> {
-            if (System.currentTimeMillis() - t0 >= 700L) onHold()
-            else onTap()
+            dn = false
+            val dt = System.currentTimeMillis() - t0
+            if (dt >= 700L) onHold() else onTap()
             true
+          }
+          MotionEvent.ACTION_CANCEL -> {
+            dn = false; true
           }
           else -> false
         }
       }
-      .padding(horizontal = 10.dp),
-    Arrangement.SpaceBetween,
-    Alignment.CenterVertically
   ) {
-    Text(
-      "OFF", color = Color(0xFFFF9AA2),
-      fontFamily = Mono, fontSize = 11.sp,
-      fontWeight = FontWeight.ExtraBold
-    )
-    Box(Modifier.size(8.dp).background(Color(0xFFFF2E3B), CircleShape))
+    Row(
+      Modifier.fillMaxSize()
+        .background(
+          Brush.horizontalGradient(
+            0.0f to Color(0xFF4A1117),
+            0.40f to Color(0xFF3A0C11),
+            0.46f to Color(0xFF1A0406),
+            0.54f to Color(0xFF2E090D),
+            1.0f to Color(0xFF451016)
+          ),
+          cap
+        )
+        .border(
+          1.dp,
+          Brush.verticalGradient(
+            listOf(
+              Color(if (dn) 0xFF3E0E13 else 0xFF8A2832),
+              Color(0xFF26070A),
+              Color(0xFF5A161D)
+            )
+          ),
+          cap
+        )
+        .padding(horizontal = 10.dp),
+      Arrangement.SpaceBetween,
+      Alignment.CenterVertically
+    ) {
+      Text(
+        "OFF",
+        color = Color(0xFFC96A73),
+        fontFamily = Mono, fontSize = 11.sp,
+        fontWeight = FontWeight.ExtraBold
+      )
+      Box(
+        Modifier.size(16.dp),
+        Alignment.Center
+      ) {
+        Box(
+          Modifier.size(16.dp).background(
+            Brush.radialGradient(
+              listOf(
+                Color(0x99FF2E3B),
+                Color(0x00FF2E3B)
+              )
+            ),
+            CircleShape
+          )
+        )
+        Box(
+          Modifier.size(8.dp)
+            .background(Color(0xFFFF2E3B), CircleShape)
+            .border(1.dp, Color(0xFF3A060A), CircleShape),
+          Alignment.Center
+        ) {
+          Box(
+            Modifier.size(3.5.dp)
+              .background(Color(0xFFFFC2C6), CircleShape)
+          )
+        }
+      }
+    }
   }
 }

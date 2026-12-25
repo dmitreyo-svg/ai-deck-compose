@@ -58,11 +58,16 @@ fun Section03(d: DeckState) {
         Modifier.weight(1f))
       OutlinedTextField(d3, { d3 = it },
         Modifier.weight(1f))
-      DeckKey("СОБРАТЬ", Modifier.weight(1.2f),
+      DeckKey("СОБРАТЬ STL", Modifier.weight(1.3f),
         DkCyn, DkCyn) {
         buildBob("pipe($d1, $d2, $d3)", false)
       }
     }
+    Text(
+      "pipe($d1, $d2, $d3) · $fmt",
+      color = DkMut, fontFamily = Mono,
+      fontSize = 8.sp
+    )
     Row(
       Modifier.fillMaxWidth(),
       Arrangement.spacedBy(6.dp)
@@ -73,8 +78,8 @@ fun Section03(d: DeckState) {
         fmt = if (fmt == "stl") "obj" else "stl"
       }
     }
-    val rl = if (ren) "✓ Превью (--render)"
-    else "Превью (--render)"
+    val rl = if (ren) "☑ Превью (--render)"
+    else "☐ Превью (--render)"
     DeckKey(rl, border = if (ren) DkAmb else DkBrd) {
       ren = !ren
     }
@@ -223,7 +228,7 @@ fun Section04(d: DeckState) {
       DeckKey("ФОТО С ТЕЛЕФОНА",
         Modifier.weight(1.4f), DkAmb, DkAmb) {}
       DeckKey("СБРОС ФОТО",
-        Modifier.weight(1f), DkAmbDim, DkAmb) {
+        Modifier.weight(1f), DkAmb, DkAmb) {
         d.sc.launch(Dispatchers.IO) {
           val j = JSONObject()
           NativeApi.post("/api/sd/clear_ref", j, 3000)
@@ -231,7 +236,9 @@ fun Section04(d: DeckState) {
       }
     }
     Text(
-      "STRENGTH: ${"%.2f".format(str)}",
+      "Режим: с нуля (txt2img)\n" +
+      "Сила перерисовки (STRENGTH): " +
+      "${"%.2f".format(str)}",
       color = DkMut, fontFamily = Mono, fontSize = 9.sp
     )
     Slider(str, { str = it }, valueRange = 0.1f..1f)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -77,15 +78,23 @@ fun NativeDeckScreen() {
       d.closeApp()
     }
   }
-  val sy = if (crt < 0.45f) 1f - crt * 2.2f else 0.01f
-  val sx = if (crt < 0.45f) 1f
-  else 1f - (crt - 0.45f) * 1.82f
+  val t1 = (crt / 0.60f).coerceIn(0f, 1f)
+  val t2 = ((crt - 0.60f) / 0.40f).coerceIn(0f, 1f)
+  val sy = (1f - t1 * t1 * 0.992f).coerceAtLeast(0.008f)
+  val sx = (1f - t2 * t2).coerceAtLeast(0f)
+  val beam = (crt * 1.8f).coerceIn(0f, 1f)
   Column(
     Modifier.fillMaxSize().background(Color.Black)
       .graphicsLayer(
-        scaleX = sx.coerceAtLeast(0f),
-        scaleY = sy.coerceAtLeast(0f)
+        scaleX = sx,
+        scaleY = sy
       )
+      .drawWithContent {
+        drawContent()
+        if (crt > 0.01f) {
+          drawRect(Color.White.copy(alpha = beam * 0.92f))
+        }
+      }
       .background(DkBg)
       .windowInsetsPadding(WindowInsets.safeDrawing)
       .imePadding()

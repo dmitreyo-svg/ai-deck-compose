@@ -50,10 +50,19 @@ fun Section05(d: DeckState) {
       Text(stor, color = Color(0xFFC4E86B),
         fontFamily = Mono, fontSize = 9.sp)
     }
-    DeckKey("ОБНОВИТЬ ФАЙЛЫ", Modifier.fillMaxWidth()) {
+    LaunchedEffect("05" in d.folded) {
+      if ("05" !in d.folded) ld()
+    }
+    DeckKey(
+      "ОБНОВИТЬ ФАЙЛЫ (DOWNLOADS/AI-OUT)",
+      Modifier.fillMaxWidth(), DkAmb, DkAmb
+    ) {
       ld()
     }
-    DeckKey("ЧИСТКА ПРЕВЬЮ", Modifier.fillMaxWidth()) {
+    DeckKey(
+      "ЧИСТКА ПРЕВЬЮ",
+      Modifier.fillMaxWidth(), DkAmb, DkAmb
+    ) {
       d.sc.launch(Dispatchers.IO) {
         val j = JSONObject()
         NativeApi.post("/api/files/cleanup", j, 4000)
@@ -242,7 +251,7 @@ fun Section06(d: DeckState) {
 fun Section07(d: DeckState) {
   DeckSection(
     "// 07 // MODEL-HUB", "HF SEARCH",
-    "07" in d.folded, { d.tog("07") }, DkAmb
+    "07" in d.folded, { d.tog("07") }, DkCyn
   ) {
     var dlSt by remember { mutableStateOf("") }
     LaunchedEffect("07" in d.folded) {
@@ -295,7 +304,7 @@ fun Section07(d: DeckState) {
       OutlinedTextField(
         d.hfQ, { d.hfQ = it }, Modifier.weight(1f)
       )
-      DeckKey("НАЙТИ") { runHf() }
+      DeckKey("НАЙТИ", border = DkAmb, textCol = DkAmb) { runHf() }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
       listOf("DETAIL", "ANIME", "LIGHTING").forEach { tg ->
@@ -310,17 +319,28 @@ fun Section07(d: DeckState) {
         fontFamily = Mono, fontSize = 9.sp)
     }
     d.hfRes.take(12).forEach { id ->
-      Text(
-        "↓ $id", color = DkTxt, fontFamily = Mono,
-        fontSize = 9.sp,
-        modifier = Modifier.fillMaxWidth().clickable {
+      Row(
+        Modifier.fillMaxWidth()
+          .background(DkWell).border(1.dp, DkBrd)
+          .padding(horizontal = 6.dp, vertical = 4.dp),
+        Arrangement.spacedBy(6.dp),
+        Alignment.CenterVertically
+      ) {
+        Text(
+          id, color = DkTxt, fontFamily = Mono,
+          fontSize = 9.sp, maxLines = 1,
+          modifier = Modifier.weight(1f)
+        )
+        DeckKey(
+          "СКАЧАТЬ", border = DkCyn, textCol = DkCyn
+        ) {
           d.sc.launch(Dispatchers.IO) {
             val j = JSONObject().put("cat", d.hfCat)
               .put("repo", id).put("id", id)
             NativeApi.post("/api/sys/dl", j, 8000)
           }
         }
-      )
+      }
     }
   }
 }
@@ -329,7 +349,7 @@ fun Section07(d: DeckState) {
 fun Section08(d: DeckState) {
   DeckSection(
     "// 08 // WEB-DECK", "LIVE VIEW",
-    "08" in d.folded, { d.tog("08") }, DkAmb
+    "08" in d.folded, { d.tog("08") }, DkCyn
   ) {
     val ld = { u0: String ->
       d.webUrl = u0
@@ -344,7 +364,7 @@ fun Section08(d: DeckState) {
       Alignment.CenterVertically
     ) {
       DeckKey("←") { d.wRef?.goBack() }
-      DeckKey("СТИЛЬ") {
+      DeckKey("СТИЛЬ", border = DkAmb, textCol = DkAmb) {
         d.styled = !d.styled
         ld(d.webUrl)
       }
@@ -388,7 +408,7 @@ fun Section08(d: DeckState) {
 fun Section09(d: DeckState) {
   DeckSection(
     "// 09 // TERMUX-SH", "SHELL",
-    "09" in d.folded, { d.tog("09") }, DkAmb
+    "09" in d.folded, { d.tog("09") }, DkCyn
   ) {
     val runSh = { cmd: String ->
       d.shCmd = cmd
@@ -407,10 +427,10 @@ fun Section09(d: DeckState) {
       OutlinedTextField(
         d.shCmd, { d.shCmd = it }, Modifier.weight(1f)
       )
-      DeckKey("ПУСК", border = DkCyn) { runSh(d.shCmd) }
+      DeckKey("ПУСК", border = DkCyn, textCol = DkCyn) { runSh(d.shCmd) }
     }
     val chips = listOf(
-      "CHECK" to "~/bin/deck-check",
+      "СНЕК" to "~/bin/deck-check",
       "ВОССТ." to "nohup bash ~/.shortcuts/ai-hub.sh &",
       "ДИСК" to "df -h ~",
       "МОДЕЛИ" to "ls -lh ~/models",
@@ -420,9 +440,14 @@ fun Section09(d: DeckState) {
       "СТОП SD" to "pkill -f sd || true"
     )
     chips.chunked(4).forEach { row ->
-      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(4.dp)
+      ) {
         row.forEach { (lbl, cmd) ->
-          DeckKey(lbl) { runSh(cmd) }
+          DeckKey(lbl, Modifier.weight(1f)) {
+            runSh(cmd)
+          }
         }
       }
     }

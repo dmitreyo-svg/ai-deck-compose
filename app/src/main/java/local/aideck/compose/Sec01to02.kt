@@ -54,7 +54,7 @@ fun Section01(d: DeckState) {
     }
     val lSt = if (d.selLlm.isEmpty()) "off" else "on"
     Text(
-      "LLM:$lSt | ${d.badge}",
+      "LLM:$lSt | ${d.badge} | Задача:-",
       color = Color(0xFFC4E86B),
       fontFamily = Mono, fontSize = 9.sp
     )
@@ -78,6 +78,15 @@ fun Section01(d: DeckState) {
         val j = JSONObject()
         NativeApi.post("/api/backup", j, 5000)
       }
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.SpaceBetween
+    ) {
+      Text("RAM USED", color = DkMut,
+        fontFamily = Mono, fontSize = 8.sp)
+      Text(d.badge, color = DkMut,
+        fontFamily = Mono, fontSize = 8.sp)
     }
     Box(
       Modifier.fillMaxWidth().height(5.dp)
@@ -162,7 +171,7 @@ fun Section02(d: DeckState) {
         }
       }
       val tb = if (d.ttsOn) DkAmb else DkAmbDim
-      val tl = if (d.ttsOn) "✓ ОЗВУЧИВАТЬ"
+      val tl = if (d.ttsOn) "☑ ОЗВУЧИВАТЬ"
       else "ОЗВУЧИВАТЬ"
       DeckKey(
         tl, border = tb,
@@ -191,7 +200,7 @@ fun Section02(d: DeckState) {
       DeckKey("+ ФОТО", border = DkCyn, textCol = DkCyn) {
         d.st = "ФОТО В ЧАТЕ"
       }
-      DeckKey("В РЕФ-ПРОМПТ", border = DkAmbDim,
+      DeckKey("В РЕФ-ПРОМПТ", border = DkAmb,
         textCol = DkAmb) {
         d.drawP = d.prompt
         d.folded = d.folded - "04"
@@ -202,9 +211,9 @@ fun Section02(d: DeckState) {
       Arrangement.spacedBy(6.dp)
     ) {
       DeckKey("ОТПРАВИТЬ", Modifier.weight(1f),
-        DkAmbDim, DkAmb) { d.sendChat(d.prompt) }
+        DkAmb, DkAmb) { d.sendChat(d.prompt) }
       DeckKey("ОЧИСТИТЬ", Modifier.weight(1f),
-        DkAmbDim, DkAmb) {
+        DkAmb, DkAmb) {
         d.prompt = ""
         d.reply = ""
         d.sc.launch(Dispatchers.IO) {
@@ -221,7 +230,7 @@ fun Section02(d: DeckState) {
         }.padding(start = 10.dp, end = 6.dp,
           top = 6.dp, bottom = 6.dp)
     ) {
-      Text(d.reply, color = DkTxt, fontFamily = Mono,
+      Text(d.reply.ifEmpty { "▌" }, color = DkTxt, fontFamily = Mono,
         fontSize = 10.sp)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -233,7 +242,7 @@ fun Section02(d: DeckState) {
         val cd = ClipData.newPlainText("reply", d.reply)
         cm?.setPrimaryClip(cd)
       }
-      DeckKey("ОЗВУЧИТЬ", border = DkAmbDim,
+      DeckKey("ОЗВУЧИТЬ", border = DkAmb,
         textCol = DkAmb) { d.speak(d.reply) }
     }
     DeckKey(
