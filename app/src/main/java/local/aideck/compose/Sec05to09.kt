@@ -25,6 +25,7 @@ fun Section05(d: DeckState) {
   DeckSection(h, d.bg("05"), "05" in d.folded, {
     d.tog("05")
   }) {
+    var stor by remember { mutableStateOf("") }
     val ld = {
       d.sc.launch(Dispatchers.IO) {
         val r = NativeApi.get("/api/files", 4000)
@@ -33,8 +34,20 @@ fun Section05(d: DeckState) {
         else (0 until a.length()).map {
           a.getString(it)
         }
-        withContext(Dispatchers.Main) { d.files = ls }
+        val st = NativeApi.get("/api/sys/storage", 4000)
+        val tx = st?.optString("summary")
+          ?.ifEmpty { st.optString("text") }
+          ?.ifEmpty { st.toString().take(120) }
+          .orEmpty()
+        withContext(Dispatchers.Main) {
+          d.files = ls
+          if (tx.isNotEmpty()) stor = tx
+        }
       }
+    }
+    if (stor.isNotEmpty()) {
+      Text(stor, color = Color(0xFFC4E86B),
+        fontFamily = Mono, fontSize = 9.sp)
     }
     DeckKey("ОБНОВИТЬ ФАЙЛЫ", Modifier.fillMaxWidth()) {
       ld()
@@ -123,6 +136,14 @@ fun Section05(d: DeckState) {
         Modifier.fillMaxWidth().height(180.dp),
         contentScale = ContentScale.Fit
       )
+      DeckKey("АВАТАР", Modifier.fillMaxWidth(),
+        DkCyn, DkCyn) {
+        d.sc.launch(Dispatchers.IO) {
+          val j = JSONObject().put("name", d.pvName)
+          NativeApi.post("/api/avatar/set", j, 4000)
+          d.loadAvatar()
+        }
+      }
     }
     if (d.mp != null) {
       DeckKey("СТОП: ${d.pvName}",
