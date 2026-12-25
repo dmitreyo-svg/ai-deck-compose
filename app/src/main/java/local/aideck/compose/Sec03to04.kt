@@ -126,6 +126,45 @@ fun Section04(d: DeckState) {
     var w1 by remember { mutableFloatStateOf(0.7f) }
     var l2 by remember { mutableStateOf(true) }
     var w2 by remember { mutableFloatStateOf(1.0f) }
+    val saveLoras = {
+      d.sc.launch(Dispatchers.IO) {
+        val arr = org.json.JSONArray()
+        arr.put(
+          JSONObject()
+            .put("name", "add_detail.safetensors")
+            .put("enabled", l1)
+            .put("weight", w1.toDouble())
+        )
+        arr.put(
+          JSONObject()
+            .put("name", "lcm-lora-sdv1-5.safetensors")
+            .put("enabled", l2)
+            .put("weight", w2.toDouble())
+        )
+        val enc = java.net.URLEncoder.encode(
+          arr.toString(), "UTF-8"
+        )
+        val u = "/api/sd/loras/save?cfg=$enc"
+        NativeApi.post(u, JSONObject(), 4000)
+      }
+    }
+    LaunchedEffect(Unit) {
+      val r = withContext(Dispatchers.IO) {
+        NativeApi.get("/api/sd/loras", 4000)
+      }
+      val arr = r?.optJSONArray("items")
+        ?: r?.optJSONArray("loras")
+      if (arr != null) {
+        for (i in 0 until arr.length()) {
+          val it = arr.optJSONObject(i) ?: continue
+          val nm = it.optString("name").lowercase()
+          val on = it.optBoolean("enabled", false)
+          val wt = it.optDouble("weight", 0.7).toFloat()
+          if ("detail" in nm) { l1 = on; w1 = wt }
+          if ("lcm" in nm) { l2 = on; w2 = wt }
+        }
+      }
+    }
     var op by remember { mutableStateOf(false) }
     Row(
       Modifier.fillMaxWidth(),
@@ -197,20 +236,22 @@ fun Section04(d: DeckState) {
       Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically
     ) {
-      Checkbox(l1, { l1 = it })
+      Checkbox(l1, { l1 = it; saveLoras() })
       Text("add_detail", color = DkTxt,
         fontSize = 9.sp, modifier = Modifier.weight(1f))
       Slider(w1, { w1 = it }, Modifier.weight(1f),
+        onValueChangeFinished = { saveLoras() },
         valueRange = 0f..1.5f)
     }
     Row(
       Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically
     ) {
-      Checkbox(l2, { l2 = it })
+      Checkbox(l2, { l2 = it; saveLoras() })
       Text("lcm-lora-sdv1-5", color = DkTxt,
         fontSize = 9.sp, modifier = Modifier.weight(1f))
       Slider(w2, { w2 = it }, Modifier.weight(1f),
+        onValueChangeFinished = { saveLoras() },
         valueRange = 0f..1.5f)
     }
     Box(Modifier.fillMaxWidth()) {
