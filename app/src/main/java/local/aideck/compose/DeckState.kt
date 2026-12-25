@@ -103,7 +103,22 @@ class DeckState(
     if (!ttsOn || q.isEmpty()) return
     sc.launch(Dispatchers.IO) {
       val b = JSONObject().put("text", q)
-      NativeApi.post("/api/tts", b, 15000)
+        .put("voice", vWho)
+      val r = NativeApi.post("/api/tts", b, 15000)
+      val fn = r?.optString("file")
+        ?.ifEmpty { "tts.wav" } ?: "tts.wav"
+      val t = System.currentTimeMillis()
+      val u = "${NativeApi.BASE}/files/$fn?t=$t"
+      withContext(Dispatchers.Main) {
+        runCatching { mp?.release() }
+        runCatching {
+          val pl = MediaPlayer()
+          pl.setDataSource(u)
+          pl.prepareAsync()
+          pl.setOnPreparedListener { it.start() }
+          mp = pl
+        }
+      }
     }
   }
 

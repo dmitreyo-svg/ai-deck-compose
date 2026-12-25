@@ -54,6 +54,10 @@ class NativeVoice(
     })
     val k = RecognizerIntent.ACTION_RECOGNIZE_SPEECH
     val i = Intent(k)
+      .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+      .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE,
+        ctx.packageName)
       .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
       .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
     r.startListening(i)
