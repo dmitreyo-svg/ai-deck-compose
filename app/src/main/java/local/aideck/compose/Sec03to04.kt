@@ -289,8 +289,13 @@ fun Section04(d: DeckState) {
             d.selSd = m
             d.sp.edit().putString("sdm", m).apply()
             d.sc.launch(Dispatchers.IO) {
+              val md = java.net.URLEncoder.encode(
+                lbl.lowercase(), "UTF-8"
+              )
               val j = JSONObject().put("sd_model", m)
-              NativeApi.post("/api/sd/model", j, 3000)
+              NativeApi.post(
+                "/api/sd/switch?mode=$md", j, 3000
+              )
             }
           }
         }
@@ -378,7 +383,12 @@ fun Section04(d: DeckState) {
       textCol = DkCyn) {
       d.sc.launch(Dispatchers.IO) {
         val j = JSONObject()
-        NativeApi.post("/api/sd/gif", j, 8000)
+        val gn = java.net.URLEncoder.encode(
+          j.optString("name", ""), "UTF-8"
+        )
+        NativeApi.post(
+          "/api/sd/gif?name=$gn", j, 8000
+        )
       }
     }
   }

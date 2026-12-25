@@ -22,7 +22,7 @@ fun Section01(d: DeckState) {
     val lp = listOf(
       "1.7B" to "1.7", "CODER" to "coder",
       "4B" to "4b", "ONLINE" to "online",
-      "ON-CODE" to "online"
+      "ON-CODE" to "online-code"
     )
     Row(
       Modifier.fillMaxWidth(),
@@ -38,7 +38,20 @@ fun Section01(d: DeckState) {
           d.sc.launch(Dispatchers.IO) {
             val j = JSONObject()
               .put("model", nx).put("llm", nx)
-            NativeApi.post("/api/llm/switch", j)
+            val md = java.net.URLEncoder.encode(
+              j.optString("model", "4b").lowercase().let {
+                when {
+                  "online-code" in it -> "online-code"
+                  "online" in it -> "online"
+                  "coder" in it -> "coder"
+                  "1.7" in it -> "1.7b"
+                  else -> "4b"
+                }
+              }, "UTF-8"
+            )
+            NativeApi.post(
+              "/api/llm/switch?mode=$md", j
+            )
           }
         }
       }
@@ -113,7 +126,20 @@ fun Section01(d: DeckState) {
               d.sc.launch(Dispatchers.IO) {
                 val j = JSONObject()
                   .put("model", m).put("llm", m)
-                NativeApi.post("/api/llm/switch", j)
+                val md = java.net.URLEncoder.encode(
+              j.optString("model", "4b").lowercase().let {
+                when {
+                  "online-code" in it -> "online-code"
+                  "online" in it -> "online"
+                  "coder" in it -> "coder"
+                  "1.7" in it -> "1.7b"
+                  else -> "4b"
+                }
+              }, "UTF-8"
+            )
+            NativeApi.post(
+              "/api/llm/switch?mode=$md", j
+            )
               }
             }
           )
