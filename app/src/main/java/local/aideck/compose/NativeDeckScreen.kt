@@ -101,7 +101,7 @@ fun NativeDeckScreen() {
   }
   fun cleanTts(raw: String): String {
     var t = raw
-      .replace(Regex("```[\\s\(\\S\)]*?```"), " ")
+      .replace(Regex("```.*?```", RegexOption.DOT_MATCHES_ALL), " ")
       .replace(Regex("`[^`\\n]+`"), " ")
       .replace(Regex("\\[?DRAW:[^\\]\\n]*\\]?"), " ")
       .replace(Regex("https?://\\S+"), " ")
