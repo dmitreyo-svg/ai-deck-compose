@@ -41,6 +41,14 @@ fun cutShape(c: Float = 12f) = GenericShape { s, _ ->
   lineTo(s.width - c, s.height); lineTo(c, s.height)
   lineTo(0f, s.height - c); lineTo(0f, c); close()
 }
+fun boxShape(c: Float = 34f) = GenericShape { s, _ ->
+  moveTo(0f, 0f)
+  lineTo(s.width, 0f)
+  lineTo(s.width, s.height)
+  lineTo(c, s.height)
+  lineTo(0f, s.height - c)
+  close()
+}
 fun tagShape(c: Float = 10f) = GenericShape { s, _ ->
   moveTo(0f, 0f); lineTo(s.width - c, 0f)
   lineTo(s.width, c); lineTo(s.width, s.height)
@@ -81,13 +89,25 @@ fun DeckSection(
   stripe: Color = DkAmb,
   body: @Composable ColumnScope.() -> Unit
 ) {
-  val sh = remember { tagShape(12f) }
+  val sh = remember { boxShape(34f) }
   Column(
     Modifier.fillMaxWidth()
       .background(DkPan, sh)
       .border(1.dp, Color(0xFF25292C), sh)
       .drawBehind {
-        drawRect(stripe, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height))
+        val c = 12.dp.toPx()
+        val t = 4.dp.toPx()
+        val h = size.height
+        val p = Path().apply {
+          moveTo(0f, 0f)
+          lineTo(t, 0f)
+          lineTo(t, h - c - t * 0.4f)
+          lineTo(c + t * 0.4f, h - t)
+          lineTo(c, h)
+          lineTo(0f, h - c)
+          close()
+        }
+        drawPath(p, stripe)
       }
       .padding(start = 12.dp, end = 10.dp, top = 9.dp, bottom = 9.dp)
   ) {
