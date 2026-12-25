@@ -213,29 +213,61 @@ fun EqPanel(
       val hh = 15.dp.toPx()
       val ins = 3.5.dp.toPx()
       val mid = 2.dp.toPx()
+      val st = androidx.compose.ui.graphics
+        .drawscope.Stroke(1.5.dp.toPx())
+      drawRect(Color(0xFF07090A))
+      drawLine(DkAmb, Offset(0f, 0f),
+        Offset(size.width, 0f), 1.4.dp.toPx())
+      drawLine(DkAmb, Offset(0f, 0f),
+        Offset(0f, size.height), 1.4.dp.toPx())
+      drawLine(DkAmb, Offset(size.width, 0f),
+        Offset(size.width, size.height), 1.4.dp.toPx())
+      val bh = 3.2.dp.toPx()
+      drawRect(DkCyn, Offset(0f, size.height - bh),
+        Size(size.width, bh))
       for (i in 0 until 4) {
         val x0 = i * cw + gap
         val x1 = (i + 1) * cw - gap
-        val onTop = active && (rms * 4f > i * 0.7f)
-        val top = Path().apply {
-          moveTo(x0, cy - hh)
-          lineTo(x1, cy - hh)
-          lineTo(x1 - ins, cy - mid)
-          lineTo(x0 + ins, cy - mid)
-          close()
-        }
-        val bot = Path().apply {
-          moveTo(x0 + ins, cy + mid)
-          lineTo(x1 - ins, cy + mid)
-          lineTo(x1, cy + hh)
-          lineTo(x0, cy + hh)
-          close()
-        }
-        drawPath(top, if (onTop) DkAmb else DkTxt.copy(0.28f))
-        drawPath(
-          bot, if (active) DkCyn else DkTxt.copy(0.28f),
-          style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx())
+        val fl = i % 2 == 0
+        val on = active && (rms * 4f > i * 0.65f)
+        fun trap(ya: Float, yb: Float, inv: Boolean) =
+          Path().apply {
+            val ta = if (inv) ins else 0f
+            val tb = if (inv) 0f else ins
+            moveTo(x0 + ta, ya)
+            lineTo(x1 - ta, ya)
+            lineTo(x1 - tb, yb)
+            lineTo(x0 + tb, yb)
+            close()
+          }
+        val top = trap(cy - hh, cy - mid, !fl)
+        val bot = trap(cy + mid, cy + hh, !fl)
+        val met = Brush.verticalGradient(
+          listOf(
+            Color(0xFF8C5308), Color(0xFFFFE79A),
+            Color(0xFFF5A623), Color(0xFF5A3304)
+          ),
+          startY = cy - hh, endY = cy - mid
         )
+        val metC = Brush.verticalGradient(
+          listOf(
+            Color(0xFF0D594D), Color(0xFFB8FFF2),
+            Color(0xFF2CE6C5), Color(0xFF083A32)
+          ),
+          startY = cy + mid, endY = cy + hh
+        )
+        if (on) {
+          drawPath(top, met)
+          drawPath(top, Color(0xFFFFF3C4), style = st)
+        } else {
+          drawPath(top, DkTxt.copy(0.28f))
+        }
+        if (active) {
+          drawPath(bot, metC)
+          drawPath(bot, Color(0xFFD8FFF8), style = st)
+        } else {
+          drawPath(bot, DkTxt.copy(0.28f), style = st)
+        }
       }
     }
     DeckKey(

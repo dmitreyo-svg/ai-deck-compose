@@ -18,8 +18,17 @@ class NativeVoice(
   fun start() = h.post {
     cancel()
     val id = ++sid; sent = false; last = ""
-    if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+    val pm = android.Manifest.permission.RECORD_AUDIO
+    val ok = ctx.checkSelfPermission(pm) ==
+      android.content.pm.PackageManager.PERMISSION_GRANTED
+    if (!ok) {
+      (ctx as? android.app.Activity)
+        ?.requestPermissions(arrayOf(pm), 71)
+      onPart("НЕТ ДОСТУПА К МИКРОФОНУ")
       onDone(""); return@post
+    }
+    if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+      onPart("НЕТ STT СЕРВИСА"); onDone(""); return@post
     }
     val r = SpeechRecognizer.createSpeechRecognizer(ctx)
     sr = r
@@ -49,7 +58,9 @@ class NativeVoice(
       }
       override fun onError(e: Int) {
         if (id != sid || sent) return
-        sent = true; val fb = last; kill(); onDone(fb)
+        sent = true; val fb = last; kill()
+        if (fb.isEmpty()) onPart("STT ERR $e")
+        onDone(fb)
       }
     })
     val k = RecognizerIntent.ACTION_RECOGNIZE_SPEECH

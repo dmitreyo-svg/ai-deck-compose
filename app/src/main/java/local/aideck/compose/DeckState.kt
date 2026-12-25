@@ -101,22 +101,40 @@ class DeckState(
   fun speak(raw: String) {
     val q = cleanTts(raw)
     if (!ttsOn || q.isEmpty()) return
+    val onnx = if ("Руслан" in vWho)
+      "ru_RU-ruslan-medium.onnx"
+    else "ru_RU-irina-medium.onnx"
     sc.launch(Dispatchers.IO) {
       val b = JSONObject().put("text", q)
-        .put("voice", vWho)
-      val r = NativeApi.post("/api/tts", b, 15000)
+        .put("voice", onnx)
+      val r = NativeApi.post("/api/tts", b, 60000)
       val fn = r?.optString("file")
         ?.ifEmpty { "tts.wav" } ?: "tts.wav"
       val t = System.currentTimeMillis()
       val u = "${NativeApi.BASE}/files/$fn?t=$t"
+      val f = java.io.File(ctx.cacheDir, "tts.wav")
+      val dl = runCatching {
+        URL(u).openStream().use { inp ->
+          f.outputStream().use { inp.copyTo(it) }
+        }
+        f.length() > 44L
+      }.getOrDefault(false)
+      if (!dl) {
+        withContext(Dispatchers.Main) {
+          st = "TTS ОШИБКА"
+        }
+        return@launch
+      }
       withContext(Dispatchers.Main) {
         runCatching { mp?.release() }
         runCatching {
           val pl = MediaPlayer()
-          pl.setDataSource(u)
-          pl.prepareAsync()
-          pl.setOnPreparedListener { it.start() }
+          pl.setDataSource(f.absolutePath)
+          pl.prepare()
+          pl.start()
           mp = pl
+        }.onFailure {
+          st = "AUDIO: ${it.message?.take(18)}"
         }
       }
     }

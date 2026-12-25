@@ -78,11 +78,11 @@ fun NativeDeckScreen() {
       d.closeApp()
     }
   }
-  val t1 = (crt / 0.60f).coerceIn(0f, 1f)
-  val t2 = ((crt - 0.60f) / 0.40f).coerceIn(0f, 1f)
-  val sy = (1f - t1 * t1 * 0.992f).coerceAtLeast(0.008f)
+  val t1 = (crt / 0.55f).coerceIn(0f, 1f)
+  val t2 = ((crt - 0.55f) / 0.45f).coerceIn(0f, 1f)
+  val sy = (1f - t1 * 0.995f).coerceAtLeast(0.005f)
   val sx = (1f - t2 * t2).coerceAtLeast(0f)
-  val beam = (crt * 1.8f).coerceIn(0f, 1f)
+  val beam = ((crt - 0.35f) / 0.25f).coerceIn(0f, 1f)
   Column(
     Modifier.fillMaxSize().background(Color.Black)
       .graphicsLayer(
