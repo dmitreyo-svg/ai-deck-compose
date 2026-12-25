@@ -54,7 +54,7 @@ fun octShape(c: Float = 8f) =
     lineTo(k, z.height)
     lineTo(0f, z.height - k)
     lineTo(0f, k)
-    klose()
+    close()
   }
 
 fun boxShape(c: Float = 34f) = GenericShape { s, _ ->
@@ -107,14 +107,13 @@ fun DeckSection(
 ) {
   val sh = remember {
     GenericShape { sz, _ ->
-    val k = c * android.content.res.Resources.getSystem().displayMetrics.density
       val k = 28f
       moveTo(0f, 0f)
       lineTo(sz.width, 0f)
       lineTo(sz.width, sz.height)
       lineTo(k, sz.height)
       lineTo(0f, sz.height - k)
-      klose()
+      close()
     }
   }
   val titleCol = if (head.startsWith("// ")) {
