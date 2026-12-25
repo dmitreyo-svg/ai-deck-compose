@@ -19,11 +19,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 val DkBg = Color(0xFF0B0D0E)
-val DkPan = Color(0xFF171B1D)
+val DkPan = Color(0xFF131618)
 val DkWell = Color(0xFF090B0C)
-val DkAmb = Color(0xFFF5A623)
-val DkAmbDim = Color(0xFF8C6218)
-val DkCyn = Color(0xFF2CE6C5)
+val DkAmb = Color(0xFFD99A26)
+val DkAmbDim = Color(0xFF5C4316)
+val DkCyn = Color(0xFF38D9C0)
 val DkRed = Color(0xFFE05A47)
 val DkBrd = Color(0xFF565B5F)
 val DkTxt = Color(0xFFE6E2D3)
@@ -42,6 +42,20 @@ fun cutShape(c: Float = 12f) = GenericShape { s, _ ->
   lineTo(s.width - c, s.height); lineTo(c, s.height)
   lineTo(0f, s.height - c); lineTo(0f, c); close()
 }
+fun octShape(c: Float = 8f) =
+  androidx.compose.foundation.shape.GenericShape {
+    z, _ ->
+    moveTo(c, 0f)
+    lineTo(z.width - c, 0f)
+    lineTo(z.width, c)
+    lineTo(z.width, z.height - c)
+    lineTo(z.width - c, z.height)
+    lineTo(c, z.height)
+    lineTo(0f, z.height - c)
+    lineTo(0f, c)
+    close()
+  }
+
 fun boxShape(c: Float = 34f) = GenericShape { s, _ ->
   moveTo(0f, 0f)
   lineTo(s.width, 0f)
@@ -215,7 +229,26 @@ fun EqPanel(
       val mid = 2.dp.toPx()
       val st = androidx.compose.ui.graphics
         .drawscope.Stroke(1.5.dp.toPx())
-      drawRect(Color(0xFF07090A))
+      drawRect(Color(0xFF17191A))
+      val tk = 8.dp.toPx()
+      val tw = 1.5.dp.toPx()
+      val tc = DkTxt.copy(alpha = 0.65f)
+      val w = size.width; val h = size.height
+      val m = 2.dp.toPx()
+      drawLine(tc, Offset(m, m), Offset(m + tk, m), tw)
+      drawLine(tc, Offset(m, m), Offset(m, m + tk), tw)
+      drawLine(tc, Offset(w - m, m),
+        Offset(w - m - tk, m), tw)
+      drawLine(tc, Offset(w - m, m),
+        Offset(w - m, m + tk), tw)
+      drawLine(tc, Offset(m, h - m),
+        Offset(m + tk, h - m), tw)
+      drawLine(tc, Offset(m, h - m),
+        Offset(m, h - m - tk), tw)
+      drawLine(tc, Offset(w - m, h - m),
+        Offset(w - m - tk, h - m), tw)
+      drawLine(tc, Offset(w - m, h - m),
+        Offset(w - m, h - m - tk), tw)
       drawLine(DkAmb, Offset(0f, 0f),
         Offset(size.width, 0f), 1.4.dp.toPx())
       drawLine(DkAmb, Offset(0f, 0f),
@@ -245,14 +278,14 @@ fun EqPanel(
         val met = Brush.verticalGradient(
           listOf(
             Color(0xFF8C5308), Color(0xFFFFE79A),
-            Color(0xFFF5A623), Color(0xFF5A3304)
+            Color(0xFFD99A26), Color(0xFF5A3304)
           ),
           startY = cy - hh, endY = cy - mid
         )
         val metC = Brush.verticalGradient(
           listOf(
             Color(0xFF0D594D), Color(0xFFB8FFF2),
-            Color(0xFF2CE6C5), Color(0xFF083A32)
+            Color(0xFF38D9C0), Color(0xFF083A32)
           ),
           startY = cy + mid, endY = cy + hh
         )
@@ -363,6 +396,19 @@ fun TriVoiceKey(
       drawPath(tri, if (down) DkCyn.copy(alpha = 0.25f) else Color(0xFF1B1F21))
       drawPath(tri, (if (down) DkCyn else DkAmb).copy(alpha = if (down) 0.2f + rms * 0.45f else 0.28f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx()))
       drawPath(tri, DkAmb, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.6.dp.toPx()))
+      val cx = size.width / 2f
+      val cy = size.height * 0.56f
+      val inn = androidx.compose.ui.graphics.Path().apply {
+        moveTo(cx, cy - size.height * 0.25f)
+        lineTo(cx + size.width * 0.27f, cy + size.height * 0.22f)
+        lineTo(cx - size.width * 0.27f, cy + size.height * 0.22f)
+        close()
+      }
+      drawPath(
+        inn,
+        (if (down) DkCyn else DkTxt).copy(alpha = 0.55f),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+      )
       drawPath(
         tri, if (down) DkAmb else DkTxt,
         style = androidx.compose.ui.graphics.drawscope.Stroke(if (down) 2.5f + rms * 3f else 1.8.dp.toPx())

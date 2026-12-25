@@ -45,6 +45,22 @@ fun NativeDeckScreen() {
     while (true) {
       val j = withContext(Dispatchers.IO) {
         NativeApi.get("/api/status", 1800)
+        val sg = NativeApi.get("/api/sys/storage", 1800)
+        if (sg != null && sg.has("rf")) {
+          val rf = sg.optDouble("rf", 0.0)
+          val ps = mutableListOf(
+            "%.1fG".format(java.util.Locale.US, rf)
+          )
+          if (sg.has("bt") && !sg.isNull("bt")) {
+            ps.add("${kotlin.math.round(sg.optDouble("bt")).toInt()}°C")
+          }
+          if (sg.has("bp") && !sg.isNull("bp")) {
+            ps.add("${sg.optInt("bp")}%")
+          }
+          withContext(Dispatchers.Main) {
+            d.badge = ps.joinToString(" · ")
+          }
+        }
       }
       if (j != null) {
         val m = j.optJSONObject("mem")
@@ -69,8 +85,17 @@ fun NativeDeckScreen() {
       delay(3000)
     }
   }
+  val ez = CubicBezierEasing(0.2f, 0.85f, 0.32f, 1f)
   val crt by animateFloatAsState(
-    if (d.crtOff) 1f else 0f, tween(560, easing = CubicBezierEasing(0.2f, 0.85f, 0.32f, 1f)), label = "crt"
+    if (d.crtOff) 1f else 0f,
+    keyframes {
+      durationMillis = 560
+      0f at 0 using ez
+      0.45f at 252 using ez
+      0.78f at 437 using ez
+      1f at 560
+    },
+    label = "crt"
   )
   LaunchedEffect(d.crtOff) {
     if (d.crtOff) {
@@ -105,7 +130,10 @@ fun NativeDeckScreen() {
         }
       }
       .background(DkBg)
-      .windowInsetsPadding(WindowInsets.safeDrawing)
+      .background(androidx.compose.ui.graphics.Color(0xFFF5A623))
+      .statusBarsPadding()
+      .background(DkBg)
+      .navigationBarsPadding()
       .imePadding()
       .verticalScroll(rememberScrollState())
       .padding(8.dp),

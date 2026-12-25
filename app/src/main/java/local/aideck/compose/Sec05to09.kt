@@ -132,7 +132,11 @@ fun Section05(d: DeckState) {
         DeckKey("×", border = DkRed, textCol = DkRed) {
           d.sc.launch(Dispatchers.IO) {
             val j = JSONObject().put("name", fn)
-            NativeApi.post("/api/files/delete", j, 3000)
+            val en = URLEncoder.encode(fn, "UTF-8")
+            NativeApi.post(
+              "/api/sys/rm?cat=ai-out&name=$en",
+              j, 3000
+            )
           }
           d.files = d.files - fn
         }
@@ -432,14 +436,17 @@ fun Section09(d: DeckState) {
       DeckKey("ПУСК", border = DkCyn, textCol = DkCyn) { runSh(d.shCmd) }
     }
     val chips = listOf(
-      "СНЕК" to "~/bin/deck-check",
-      "ВОССТ." to "nohup bash ~/.shortcuts/ai-hub.sh &",
-      "ДИСК" to "df -h ~",
-      "МОДЕЛИ" to "ls -lh ~/models",
-      "ЛОГИ" to "tail -n 30 ~/.hub.log",
-      "ОШИБКИ" to "grep -i error ~/.hub.log | tail -n 15",
-      "БЭКАП" to "cp ~/hub.py ~/hub.py.bak",
-      "СТОП SD" to "pkill -f sd || true"
+      "CHECK" to "~/bin/deck-check",
+      "ВОССТ." to "~/bin/deck-check --fix",
+      "ДИСК" to "df -h ~ && free -h",
+      "МОДЕЛИ" to "du -sh ~/models/* ~/storage/downloads/ai-out",
+      "ЛОГИ" to "tail -n 20 ~/.llama-server.log ~/hub.log",
+      "ОШИБКИ" to "grep -iE \"error|traceback|fail|killed|oom\" ~/hub.log ~/.llama-server.log | tail -n 30 || echo CLEAN",
+      "ЧИСТКА 7Д" to "find ~/storage/downloads/ai-out -maxdepth 1 -type f \\( -name \"chat_*.png\" -o -name \"tts*.wav\" \\) -mtime +7 -print -delete",
+      "БЭКАП" to "cp ~/hub.py ~/hub.py.clean",
+      "ПРОВЕРКА ТАР" to "tar -tzf ~/storage/downloads/ai-deck-backup.tar.gz | wc -l",
+      "СТОП SD" to "pkill -f sd-cli && echo STOPPED || echo IDLE",
+      "ОТКАТ UI" to "[ -f ~/hub.py.clean ] && cp ~/hub.py.clean ~/hub.py && echo ROLLBACK_OK || echo NO_CLEAN"
     )
     chips.chunked(4).forEach { row ->
       Row(

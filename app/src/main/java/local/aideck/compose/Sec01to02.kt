@@ -197,12 +197,32 @@ fun Section02(d: DeckState) {
         }
       }
       val tb = if (d.ttsOn) DkAmb else DkAmbDim
-      val tl = if (d.ttsOn) "☑ ОЗВУЧИВАТЬ"
-      else "ОЗВУЧИВАТЬ"
-      DeckKey(
-        tl, border = tb,
-        textCol = if (d.ttsOn) DkAmb else DkMut
-      ) { d.ttsOn = !d.ttsOn }
+      Row(
+        Modifier.background(DkWell, tagShape(7f))
+          .border(1.dp, tb, tagShape(7f))
+          .clickable { d.ttsOn = !d.ttsOn }
+          .padding(horizontal = 10.dp, vertical = 8.dp),
+        Arrangement.spacedBy(8.dp),
+        Alignment.CenterVertically
+      ) {
+        Box(
+          Modifier.size(14.dp)
+            .background(if (d.ttsOn) DkAmb else DkPan)
+            .border(1.dp, tb),
+          Alignment.Center
+        ) {
+          if (d.ttsOn) {
+            Text("✓", color = DkBg, fontSize = 10.sp,
+              fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+          }
+        }
+        Text(
+          "ОЗВУЧИВАТЬ",
+          color = if (d.ttsOn) DkAmb else DkTxt,
+          fontFamily = Mono, fontSize = 10.sp,
+          fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+        )
+      }
     }
     var pOp by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
@@ -256,7 +276,8 @@ fun Section02(d: DeckState) {
         }.padding(start = 10.dp, end = 6.dp,
           top = 6.dp, bottom = 6.dp)
     ) {
-      Text(d.reply.ifEmpty { "▌" }, color = DkTxt, fontFamily = Mono,
+      Text(d.reply.ifEmpty { "▌" },
+        color = if (d.reply.isEmpty()) DkAmb else DkTxt, fontFamily = Mono,
         fontSize = 10.sp)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
