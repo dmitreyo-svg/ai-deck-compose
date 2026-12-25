@@ -25,6 +25,8 @@ jobs:
             | base64 -d > aideck.jks
           test -s aideck.jks
       - run: gradle assembleDebug
+      - name: Verify APK against web_spec.json
+        run: python3 verify_apk.py
       - uses: actions/upload-artifact@v5
         with:
           name: AI-Deck-debug
