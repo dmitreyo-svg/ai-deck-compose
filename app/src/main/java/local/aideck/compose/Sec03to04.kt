@@ -166,6 +166,21 @@ fun Section04(d: DeckState) {
       }
     }
     var op by remember { mutableStateOf(false) }
+    var sdSt by remember { mutableStateOf("") }
+    LaunchedEffect("04" in d.folded) {
+      while ("04" !in d.folded) {
+        val r = withContext(Dispatchers.IO) {
+          NativeApi.get("/api/sd/status", 2500)
+        }
+        if (r != null) {
+          val tx = r.optString("text")
+            .ifEmpty { r.optString("status") }
+            .ifEmpty { r.toString().take(120) }
+          sdSt = tx
+        }
+        delay(2500)
+      }
+    }
     Row(
       Modifier.fillMaxWidth(),
       Arrangement.spacedBy(6.dp)
@@ -305,6 +320,10 @@ fun Section04(d: DeckState) {
           .put("cfg", cfg)
         NativeApi.post("/api/draw", j, 5000)
       }
+    }
+    if (sdSt.isNotEmpty()) {
+      Text(sdSt, color = DkCyn,
+        fontFamily = Mono, fontSize = 9.sp)
     }
     DeckKey("GIF ИЗ КАДРА", border = DkCyn,
       textCol = DkCyn) {
