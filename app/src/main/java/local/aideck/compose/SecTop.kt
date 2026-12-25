@@ -212,7 +212,7 @@ fun SecTop(d: DeckState) {
   ) {
     Box(
       Modifier.width(22.dp).fillMaxHeight()
-        .background(DkTxt),
+        .background(Color(0xFFEAECEF)),
       Alignment.Center
     ) {
       Text(
@@ -252,8 +252,8 @@ fun SecTop(d: DeckState) {
       }
       Spacer(Modifier.height(3.dp))
       Box(
-        Modifier.fillMaxWidth().height(3.dp)
-          .background(DkPan)
+        Modifier.fillMaxWidth().height(2.dp)
+          .background(DkAmbDim)
       ) {
         Box(
           Modifier.fillMaxWidth(0.14f)
@@ -262,7 +262,7 @@ fun SecTop(d: DeckState) {
       }
       Spacer(Modifier.height(6.dp))
       Text(
-        d.reply.ifEmpty { "КАНАЛ ГОТОВ..." },
+        d.reply.ifEmpty { "КАНАЛ ГОТОВ...  ▌" },
         color = DkTxt, fontFamily = Mono,
         fontSize = 11.sp, maxLines = 2
       )

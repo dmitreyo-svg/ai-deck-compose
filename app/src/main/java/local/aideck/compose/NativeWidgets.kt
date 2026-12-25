@@ -19,13 +19,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 val DkBg = Color(0xFF0B0D0E)
-val DkPan = Color(0xFF131618)
+val DkPan = Color(0xFF171B1D)
 val DkWell = Color(0xFF090B0C)
-val DkAmb = Color(0xFFD99A26)
-val DkAmbDim = Color(0xFF5C4316)
-val DkCyn = Color(0xFF38D9C0)
+val DkAmb = Color(0xFFF5A623)
+val DkAmbDim = Color(0xFF8C6218)
+val DkCyn = Color(0xFF2CE6C5)
 val DkRed = Color(0xFFE05A47)
-val DkBrd = Color(0xFF3C4043)
+val DkBrd = Color(0xFF565B5F)
 val DkTxt = Color(0xFFE6E2D3)
 val DkMut = Color(0xFF8A8576)
 val Mono = FontFamily(
@@ -329,6 +329,8 @@ fun TriVoiceKey(
         style = Stroke(5.5f * sx, cap = StrokeCap.Round)
       )
       drawPath(tri, if (down) Color(0xFF3B2606) else Color(0xFF1B1F21))
+      drawPath(tri, DkAmb.copy(alpha = 0.28f), style = Stroke(width = 8.dp.toPx()))
+      drawPath(tri, DkAmb, style = Stroke(width = 2.6.dp.toPx()))
       drawPath(
         tri, if (down) DkAmb else DkTxt,
         style = Stroke(if (down) 2.5f + rms * 3f else 1.8.dp.toPx())

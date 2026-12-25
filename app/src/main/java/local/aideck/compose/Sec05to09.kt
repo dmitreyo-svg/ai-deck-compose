@@ -242,7 +242,7 @@ fun Section06(d: DeckState) {
 fun Section07(d: DeckState) {
   DeckSection(
     "// 07 // MODEL-HUB", "HF SEARCH",
-    "07" in d.folded, { d.tog("07") }, DkCyn
+    "07" in d.folded, { d.tog("07") }, DkAmb
   ) {
     var dlSt by remember { mutableStateOf("") }
     LaunchedEffect("07" in d.folded) {
@@ -329,7 +329,7 @@ fun Section07(d: DeckState) {
 fun Section08(d: DeckState) {
   DeckSection(
     "// 08 // WEB-DECK", "LIVE VIEW",
-    "08" in d.folded, { d.tog("08") }, DkCyn
+    "08" in d.folded, { d.tog("08") }, DkAmb
   ) {
     val ld = { u0: String ->
       d.webUrl = u0
@@ -388,7 +388,7 @@ fun Section08(d: DeckState) {
 fun Section09(d: DeckState) {
   DeckSection(
     "// 09 // TERMUX-SH", "SHELL",
-    "09" in d.folded, { d.tog("09") }, DkCyn
+    "09" in d.folded, { d.tog("09") }, DkAmb
   ) {
     val runSh = { cmd: String ->
       d.shCmd = cmd
