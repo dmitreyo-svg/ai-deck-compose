@@ -30,4 +30,21 @@ class MainActivity : ComponentActivity() {
       .isAppearanceLightStatusBars = true
     setContent { NativeDeckScreen() }
   }
+  @Deprecated("Deprecated in Java")
+  override fun onActivityResult(
+    requestCode: Int,
+    resultCode: Int,
+    data: Intent?
+  ) {
+    super.onActivityResult(requestCode, resultCode, data)
+    if (requestCode == 72 && resultCode == RESULT_OK) {
+      val txt = data?.getStringArrayListExtra(
+        android.speech.RecognizerIntent.EXTRA_RESULTS
+      )?.firstOrNull()?.trim().orEmpty()
+      if (txt.isNotEmpty()) VoiceHook.onText?.invoke(txt)
+    }
+  }
+}
+object VoiceHook {
+  var onText: ((String) -> Unit)? = null
 }

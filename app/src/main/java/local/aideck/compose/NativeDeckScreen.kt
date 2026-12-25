@@ -23,6 +23,17 @@ fun NativeDeckScreen() {
       onPart = {
         if (it.startsWith("STT ") || it.startsWith("НЕТ ")) {
           d.st = it
+          if (it.startsWith("STT ERR") || it.startsWith("НЕТ STT")) {
+            runCatching {
+              val ri = android.content.Intent(
+                android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+              ).putExtra(
+                android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+              ).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+              (ctx as? android.app.Activity)?.startActivityForResult(ri, 72)
+            }
+          }
         } else if (it.isNotEmpty()) {
           d.prompt = it
         }
@@ -40,7 +51,14 @@ fun NativeDeckScreen() {
     )
   }
   DisposableEffect(Unit) {
+    VoiceHook.onText = { txt ->
+      d.vDown = false
+      d.rms = 0f
+      d.prompt = txt
+      d.sendChat(txt)
+    }
     onDispose {
+      VoiceHook.onText = null
       d.voice.cancel()
       NativeApi.cancelChat()
       runCatching { d.mp?.release() }

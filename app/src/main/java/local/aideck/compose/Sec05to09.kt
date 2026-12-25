@@ -158,6 +158,13 @@ fun Section05(d: DeckState) {
           d.loadAvatar()
         }
       }
+      DeckKey("В РЕФ (04)", Modifier.fillMaxWidth(),
+        DkAmbDim, DkAmb) {
+        d.sc.launch(Dispatchers.IO) {
+          val j = JSONObject().put("name", d.pvName)
+          NativeApi.post("/api/sd/set_ref", j, 4000)
+        }
+      }
     }
     if (d.mp != null) {
       DeckKey("СТОП: ${d.pvName}",
