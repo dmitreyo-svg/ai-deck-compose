@@ -87,7 +87,7 @@ fun DeckSection(
       .background(DkPan, sh)
       .border(1.dp, Color(0xFF25292C), sh)
       .drawBehind {
-        drawRect(stripe, size = androidx.compose.ui.geometry.Size(5f, size.height))
+        drawRect(stripe, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height))
       }
       .padding(start = 12.dp, end = 10.dp, top = 9.dp, bottom = 9.dp)
   ) {
@@ -125,51 +125,63 @@ fun EqPanel(
   onCycleModel: () -> Unit
 ) {
   Column(
-    Modifier.width(88.dp).height(132.dp)
+    Modifier.width(92.dp).height(132.dp)
       .background(DkPan, cutShape(10f))
       .border(1.dp, if (active) DkAmb else DkBrd, cutShape(10f))
       .drawBehind {
-        val c = DkTxt.copy(0.65f)
-        val w = size.width; val h = size.height
-        drawRect(c, Offset(4f, 4f), androidx.compose.ui.geometry.Size(12f, 2f))
-        drawRect(c, Offset(4f, 4f), androidx.compose.ui.geometry.Size(2f, 12f))
-        drawRect(c, Offset(w - 16f, 4f), androidx.compose.ui.geometry.Size(12f, 2f))
-        drawRect(c, Offset(w - 6f, 4f), androidx.compose.ui.geometry.Size(2f, 12f))
-        drawRect(c, Offset(4f, h - 6f), androidx.compose.ui.geometry.Size(12f, 2f))
-        drawRect(c, Offset(4f, h - 16f), androidx.compose.ui.geometry.Size(2f, 12f))
-        drawRect(c, Offset(w - 16f, h - 6f), androidx.compose.ui.geometry.Size(12f, 2f))
-        drawRect(c, Offset(w - 6f, h - 16f), androidx.compose.ui.geometry.Size(2f, 12f))
+        val c = DkTxt.copy(0.75f)
+        val o = 3.dp.toPx()
+        val ln = 8.dp.toPx()
+        val th = 1.5.dp.toPx()
+        val w = size.width
+        val h = size.height
+        drawRect(c, Offset(o, o), androidx.compose.ui.geometry.Size(ln, th))
+        drawRect(c, Offset(o, o), androidx.compose.ui.geometry.Size(th, ln))
+        drawRect(c, Offset(w - o - ln, o), androidx.compose.ui.geometry.Size(ln, th))
+        drawRect(c, Offset(w - o - th, o), androidx.compose.ui.geometry.Size(th, ln))
+        drawRect(c, Offset(o, h - o - th), androidx.compose.ui.geometry.Size(ln, th))
+        drawRect(c, Offset(o, h - o - ln), androidx.compose.ui.geometry.Size(th, ln))
+        drawRect(c, Offset(w - o - ln, h - o - th), androidx.compose.ui.geometry.Size(ln, th))
+        drawRect(c, Offset(w - o - th, h - o - ln), androidx.compose.ui.geometry.Size(th, ln))
       }
-      .padding(6.dp),
+      .padding(horizontal = 6.dp, vertical = 7.dp),
     Arrangement.SpaceBetween,
     Alignment.CenterHorizontally
   ) {
-    Canvas(Modifier.fillMaxWidth().height(34.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(42.dp)) {
       val cw = size.width / 4f
+      val gap = 1.5.dp.toPx()
       val cy = size.height / 2f
+      val hh = 15.dp.toPx()
+      val ins = 3.5.dp.toPx()
+      val mid = 2.dp.toPx()
       for (i in 0 until 4) {
-        val x0 = i * cw + 2f
-        val x1 = (i + 1) * cw - 2f
+        val x0 = i * cw + gap
+        val x1 = (i + 1) * cw - gap
         val onTop = active && (rms * 4f > i * 0.7f)
         val top = Path().apply {
-          moveTo(x0, cy - 12f); lineTo(x1, cy - 12f)
-          lineTo(x1 - 3f, cy - 2f); lineTo(x0 + 3f, cy - 2f)
+          moveTo(x0, cy - hh)
+          lineTo(x1, cy - hh)
+          lineTo(x1 - ins, cy - mid)
+          lineTo(x0 + ins, cy - mid)
           close()
         }
         val bot = Path().apply {
-          moveTo(x0 + 3f, cy + 2f); lineTo(x1 - 3f, cy + 2f)
-          lineTo(x1, cy + 12f); lineTo(x0, cy + 12f)
+          moveTo(x0 + ins, cy + mid)
+          lineTo(x1 - ins, cy + mid)
+          lineTo(x1, cy + hh)
+          lineTo(x0, cy + hh)
           close()
         }
         drawPath(top, if (onTop) DkAmb else DkTxt.copy(0.28f))
         drawPath(
           bot, if (active) DkCyn else DkTxt.copy(0.28f),
-          style = Stroke(1.8f)
+          style = Stroke(1.8.dp.toPx())
         )
       }
     }
     DeckKey(
-      "СТОП", Modifier.fillMaxWidth().height(22.dp),
+      "СТОП", Modifier.fillMaxWidth().height(23.dp),
       border = DkRed, textCol = Color(0xFFF87171),
       onClick = onStop
     )
@@ -190,11 +202,12 @@ fun EqPanel(
     Box(Modifier.fillMaxWidth()) {
       Text(
         "8", color = DkMut, fontFamily = Mono,
-        fontSize = 8.sp, modifier = Modifier.padding(start = 8.dp)
+        fontSize = 8.sp, modifier = Modifier.padding(start = 10.dp)
       )
     }
   }
 }
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TriVoiceKey(
@@ -208,7 +221,7 @@ fun TriVoiceKey(
   val sc = if (down) 0.95f + rms * 0.08f else 1f
   val dy = if (down) 4.dp else 0.dp
   Box(
-    Modifier.size(102.dp, 92.dp)
+    Modifier.size(108.dp, 96.dp)
       .graphicsLayer(scaleX = sc, scaleY = sc)
       .pointerInteropFilter { e ->
         when (e.actionMasked) {
@@ -243,22 +256,24 @@ fun TriVoiceKey(
         quadraticTo(65f * sx, 6f * sy, 70f * sx, 14f * sy)
         lineTo(112f * sx, 86f * sy)
       }
-      val cynLine = Path().apply {
-        moveTo(14f * sx, 96f * sy)
-        lineTo(106f * sx, 96f * sy)
+      val gryArc = Path().apply {
+        moveTo(35f * sx, 42f * sy)
+        lineTo(10f * sx, 86f * sy)
+        quadraticTo(4f * sx, 97f * sy, 17f * sx, 97f * sy)
+        lineTo(76f * sx, 97f * sy)
       }
       drawPath(
         ambArc, DkAmb,
-        style = Stroke(5f * sx, cap = StrokeCap.Round)
+        style = Stroke(5.5f * sx, cap = StrokeCap.Round)
       )
       drawPath(
-        cynLine, if (down) DkAmb else DkCyn,
-        style = Stroke(3.5f * sy, cap = StrokeCap.Round)
+        gryArc, DkBrd,
+        style = Stroke(5.5f * sx, cap = StrokeCap.Round)
       )
       drawPath(tri, if (down) Color(0xFF3B2606) else Color(0xFF1B1F21))
       drawPath(
         tri, if (down) DkAmb else DkTxt,
-        style = Stroke(if (down) 2.5f + rms * 3f else 1.8f)
+        style = Stroke(if (down) 2.5f + rms * 3f else 1.8.dp.toPx())
       )
     }
     Text(
@@ -270,6 +285,7 @@ fun TriVoiceKey(
     )
   }
 }
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun OffRocker(onTap: () -> Unit, onHold: () -> Unit) {

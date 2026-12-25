@@ -32,7 +32,7 @@ fun SecTop(d: DeckState) {
       .background(DkPan, tagShape(8f))
       .border(1.dp, DkBrd, tagShape(8f))
       .drawBehind {
-        drawRect(DkAmb, size = Size(5f, size.height))
+        drawRect(DkAmb, size = Size(4.dp.toPx(), size.height))
       }
       .padding(start = 10.dp, end = 6.dp,
         top = 7.dp, bottom = 7.dp),
@@ -232,10 +232,10 @@ fun SecTop(d: DeckState) {
           val h = size.height
           for (r in 0..2) for (c in 0..r) {
             drawCircle(
-              DkTxt.copy(0.8f), 1.8f,
+              DkTxt.copy(0.85f), 1.4.dp.toPx(),
               Offset(
-                w - 10f - c * 6f,
-                h - 8f - (2 - r) * 6f
+                w - 10.dp.toPx() - c * 5.dp.toPx(),
+                h - 8.dp.toPx() - (2 - r) * 5.dp.toPx()
               )
             )
           }
