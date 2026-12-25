@@ -415,7 +415,9 @@ fun NativeDeckScreen() {
     fun bg(k: String) =
       if (k in folded) "[ + ]" else "[ - ]"
     val h1 = "[01 // SYS-CTRL] · МОДЕЛЬ И ОЗУ"
-    DeckSection(h1, bg("01"), "01" in folded, { tog("01") }) {
+    DeckSection(h1, bg("01"), "01" in folded, {
+      tog("01")
+    }) {
       val lp = listOf(
         "1.7B" to "1.7", "CODER" to "coder",
         "4B" to "4b", "ONLINE" to "online",
@@ -425,104 +427,56 @@ fun NativeDeckScreen() {
         Modifier.fillMaxWidth(),
         Arrangement.spacedBy(4.dp)
       ) {
-        lp.forEach { (lbl, key) ->
-          DeckKey(lbl, Modifier.weight(1f).height(34.dp)) {
-            val nx = if (key == "online") "online"
+        lp.forEach { (lbl, k) ->
+          DeckKey(lbl, Modifier.weight(1f)) {
+            val nx = if (k == "online") "online"
             else llms.firstOrNull {
-              it.contains(key, true)
-            } ?: key
+              it.contains(k, true)
+            } ?: k
             selLlm = nx
             sc.launch(Dispatchers.IO) {
-              val b = JSONObject().put("model", nx)
+              val j = JSONObject().put("model", nx)
                 .put("llm", nx)
-              NativeApi.post("/api/llm/switch", b)
+              NativeApi.post("/api/llm/switch", j)
             }
           }
         }
-      }
-      Box(
-        Modifier.fillMaxWidth().background(DkWell)
-          .border(1.dp, DkBrd).padding(6.dp, 3.dp)
-      ) {
-        Text(
-          if (selLlm.isEmpty()) "OFF" else shortM(selLlm),
-          color = DkCyn, fontFamily = Mono, fontSize = 9.sp
-        )
       }
       Text(
         "LLM:${if (selLlm.isEmpty()) "off" else "on"} | $badge",
         color = Color(0xFFC4E86B),
         fontFamily = Mono, fontSize = 9.sp
       )
-      DeckKey(
-        "СТОП ВСЁ", Modifier.fillMaxWidth(),
-        DkRed, Color(0xFFF87171)
-      ) {
-        NativeApi.cancelChat(); voice.cancel(); st = "ГОТОВ"
+      DeckKey("СТОП ВСЁ", Modifier.fillMaxWidth(), DkRed) {
+        NativeApi.cancelChat()
+        voice.cancel()
+        st = "ГОТОВ"
         sc.launch(Dispatchers.IO) {
           NativeApi.post("/api/panic", JSONObject(), 2000)
         }
       }
-      DeckKey(
-        "БЭКАП СКРИПТОВ", Modifier.fillMaxWidth(),
-        DkAmbDim, DkAmb
-      ) {
+      DeckKey("БЭКАП СКРИПТОВ", Modifier.fillMaxWidth()) {
         sc.launch(Dispatchers.IO) {
           NativeApi.post("/api/backup", JSONObject(), 5000)
-        }
-      }
-      Text(
-        "RAM USED · $badge", color = DkMut,
-        fontFamily = Mono, fontSize = 8.sp
-      )
-      Box(
-        Modifier.fillMaxWidth().height(5.dp)
-          .background(DkWell).border(1.dp, DkAmbDim)
-      ) {
-        Box(
-          Modifier.fillMaxWidth(0.48f)
-            .fillMaxHeight().background(DkCyn)
-        )
-      }
-      var lOp by remember { mutableStateOf(false) }
-      Box {
-        DeckKey(
-          selLlm.ifEmpty { "Выбрать LLM" },
-          Modifier.fillMaxWidth(), DkBrd, DkTxt
-        ) { lOp = true }
-        DropdownMenu(lOp, { lOp = false }) {
-          llms.forEach { m ->
-            DropdownMenuItem(
-              text = { Text(m, fontSize = 10.sp) },
-              onClick = {
-                selLlm = m; lOp = false
-                sc.launch(Dispatchers.IO) {
-                  val b = JSONObject().put("model", m)
-                    .put("llm", m)
-                  NativeApi.post("/api/llm/switch", b)
-                }
-              }
-            )
-          }
         }
       }
       Row(
         Modifier.fillMaxWidth(),
         Arrangement.spacedBy(4.dp)
       ) {
-        DeckKey("СТАРТ", Modifier.weight(1f), DkAmbDim, DkAmb) {
+        DeckKey("СТАРТ", Modifier.weight(1f)) {
           sc.launch(Dispatchers.IO) {
-            NativeApi.post("/api/llm/start", JSONObject(), 5000)
+            NativeApi.post("/api/llm/start", JSONObject())
           }
         }
-        DeckKey("СТОП LLM", Modifier.weight(1f), DkAmbDim, DkAmb) {
+        DeckKey("СТОП LLM", Modifier.weight(1f)) {
           sc.launch(Dispatchers.IO) {
-            NativeApi.post("/api/llm/stop", JSONObject(), 4000)
+            NativeApi.post("/api/llm/stop", JSONObject())
           }
         }
-        DeckKey("СТОП ЗАДАЧУ", Modifier.weight(1f), DkAmbDim, DkAmb) {
+        DeckKey("СТОП ЗАДАЧУ", Modifier.weight(1f)) {
           sc.launch(Dispatchers.IO) {
-            NativeApi.post("/api/job/stop", JSONObject(), 4000)
+            NativeApi.post("/api/job/stop", JSONObject())
           }
         }
       }
@@ -724,39 +678,63 @@ fun NativeDeckScreen() {
       }
     }
     val h5 = "[05 // OUT-FILES] · ФАЙЛЫ AI-OUT"
-    DeckSection(h5, bg("05"), "05" in folded, { tog("05") }) {
-      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf("all", "stl", "png", "wav").forEach { x ->
-          DeckKey(x.uppercase(), Modifier.weight(1f)) {
-            fExt = x
-            sc.launch(Dispatchers.IO) {
-              val r = NativeApi.get("/api/files", 4000)
-              val a = r?.optJSONArray("files")
-              val ls = if (a == null) emptyList()
-              else (0 until a.length()).map {
-                a.getString(it)
-              }
-              withContext(Dispatchers.Main) { files = ls }
-            }
+    DeckSection(h5, bg("05"), "05" in folded, {
+      tog("05")
+    }) {
+      val ld = {
+        sc.launch(Dispatchers.IO) {
+          val r = NativeApi.get("/api/files", 4000)
+          val a = r?.optJSONArray("files")
+          val ls = if (a == null) emptyList()
+          else (0 until a.length()).map {
+            a.getString(it)
+          }
+          withContext(Dispatchers.Main) { files = ls }
+        }
+      }
+      DeckKey("ОБНОВИТЬ ФАЙЛЫ", Modifier.fillMaxWidth()) {
+        ld()
+      }
+      DeckKey("ЧИСТКА ПРЕВЬЮ", Modifier.fillMaxWidth()) {
+        sc.launch(Dispatchers.IO) {
+          val j = JSONObject()
+          NativeApi.post("/api/files/cleanup", j, 4000)
+        }
+      }
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(4.dp)
+      ) {
+        listOf(
+          "all" to "ВСЕ", "stl" to "STL",
+          "png" to "PNG", "wav" to "WAV"
+        ).forEach { (x, lbl) ->
+          val bd = if (fExt == x) DkAmb else DkAmbDim
+          DeckKey(lbl, Modifier.weight(1f), bd) {
+            fExt = x; ld()
           }
         }
       }
       files.filter {
         fExt == "all" || it.endsWith(".$fExt", true)
-      }.take(20).forEach { fn ->
-        Text(
-          fn, color = DkTxt, fontFamily = Mono,
-          fontSize = 9.sp,
-          modifier = Modifier.fillMaxWidth()
-            .clickable {
+      }.take(25).forEach { fn ->
+        Row(
+          Modifier.fillMaxWidth(),
+          Arrangement.SpaceBetween,
+          Alignment.CenterVertically
+        ) {
+          Text(
+            "• $fn", color = DkCyn,
+            fontFamily = Mono, fontSize = 9.sp,
+            modifier = Modifier.weight(1f).clickable {
               pvName = fn
-              val enc = URLEncoder.encode(fn, "UTF-8")
-              val u = "${NativeApi.BASE}/files/$enc"
-              val low = fn.lowercase()
+              val e = URLEncoder.encode(fn, "UTF-8")
+              val u = "${NativeApi.BASE}/files/$e"
+              val lo = fn.lowercase()
               runCatching { mp?.release() }; mp = null
-              if (low.endsWith(".png") ||
-                low.endsWith(".jpg") ||
-                low.endsWith(".webp")
+              if (lo.endsWith(".png") ||
+                lo.endsWith(".jpg") ||
+                lo.endsWith(".webp")
               ) {
                 sc.launch(Dispatchers.IO) {
                   val bm = runCatching {
@@ -768,9 +746,9 @@ fun NativeDeckScreen() {
                     pvBmp = bm
                   }
                 }
-              } else if (low.endsWith(".wav") ||
-                low.endsWith(".mp3") ||
-                low.endsWith(".ogg")
+              } else if (lo.endsWith(".wav") ||
+                lo.endsWith(".mp3") ||
+                lo.endsWith(".ogg")
               ) {
                 pvBmp = null
                 runCatching {
@@ -781,32 +759,23 @@ fun NativeDeckScreen() {
                   mp = pl
                 }
               }
-            }.padding(vertical = 3.dp)
-        )
-      }
-      val bmPv = pvBmp
-      if (bmPv != null) {
-        Spacer(Modifier.height(4.dp))
-        Text(pvName, color = DkCyn, fontSize = 8.sp)
-        Image(
-          bmPv.asImageBitmap(), null,
-          Modifier.fillMaxWidth().height(180.dp),
-          contentScale = ContentScale.Fit
-        )
-      }
-      if (mp != null) {
-        Spacer(Modifier.height(4.dp))
-        DeckKey("СТОП: $pvName", Modifier.fillMaxWidth()) {
-          runCatching { mp?.stop(); mp?.release() }
-          mp = null
+            }
+          )
+          DeckKey("×", border = DkRed, textCol = DkRed) {
+            sc.launch(Dispatchers.IO) {
+              val j = JSONObject().put("name", fn)
+              NativeApi.post("/api/files/delete", j, 3000)
+            }
+            files = files - fn
+          }
         }
       }
     }
     val h6 = "[06 // SETTINGS] · НАСТРОЙКИ ТЕМ И UI"
-    DeckSection(h6, bg("06"), "06" in folded, { tog("06") }) {
-      Text("СКИН: $skin · ШРИФТ: CyberDeck",
-        color = DkMut, fontFamily = Mono, fontSize = 10.sp)
-      Spacer(Modifier.height(4.dp))
+    DeckSection(h6, bg("06"), "06" in folded, {
+      tog("06")
+    }) {
+      var uiJ by remember { mutableStateOf("") }
       val sks = listOf(
         "DECK", "SCAN", "CORP", "CRT",
         "MAJOR", "FUI", "PAPER"
@@ -824,68 +793,115 @@ fun NativeDeckScreen() {
             }
           }
         }
-        Spacer(Modifier.height(4.dp))
+      }
+      val ths = listOf(
+        "AMBER", "CYAN", "RED",
+        "LIME", "VIOLET", "ICE"
+      )
+      ths.chunked(3).forEach { row ->
+        Row(
+          Modifier.fillMaxWidth(),
+          Arrangement.spacedBy(4.dp)
+        ) {
+          row.forEach { t ->
+            DeckKey(t, Modifier.weight(1f)) {
+              sp.edit().putString("theme", t).apply()
+            }
+          }
+        }
+      }
+      OutlinedTextField(
+        uiJ, { uiJ = it }, Modifier.fillMaxWidth()
+      )
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(4.dp)
+      ) {
+        DeckKey("ЭКСПОРТ UI", Modifier.weight(1f)) {
+          val th = sp.getString("theme", "AMBER")
+          uiJ = JSONObject()
+            .put("deckUi", skin)
+            .put("deckTheme", th).toString()
+        }
+        DeckKey("ИМПОРТ UI", Modifier.weight(1f)) {
+          runCatching {
+            val j = JSONObject(uiJ)
+            skin = j.optString("deckUi", skin)
+            sp.edit().putString("skin", skin).apply()
+          }
+        }
       }
       Row(
         Modifier.fillMaxWidth(),
         Arrangement.spacedBy(4.dp)
       ) {
-        listOf("ИРИНА" to "irina", "РУСЛАН" to "ruslan")
-          .forEach { (lbl, who) ->
-            DeckKey("АВАТАР: $lbl", Modifier.weight(1f)) {
-              sc.launch(Dispatchers.IO) {
-                val b = JSONObject().put("who", who)
-                NativeApi.post("/api/avatar/select", b, 4000)
-                val u = "${NativeApi.BASE}/files/avatar.png?t=" +
-                  System.currentTimeMillis()
-                val bm = runCatching {
-                  URL(u).openStream().use {
-                    BitmapFactory.decodeStream(it)
-                  }
-                }.getOrNull()
-                withContext(Dispatchers.Main) {
-                  if (bm != null) avBmp = bm
+        listOf(
+          "IRINA (Ж)" to "irina",
+          "RUSLAN (М)" to "ruslan"
+        ).forEach { (lbl, who) ->
+          DeckKey(lbl, Modifier.weight(1f)) {
+            sc.launch(Dispatchers.IO) {
+              val j = JSONObject().put("who", who)
+              NativeApi.post("/api/avatar/select", j)
+              val t = System.currentTimeMillis()
+              val u = "${NativeApi.BASE}/files/avatar.png?t=$t"
+              val bm = runCatching {
+                URL(u).openStream().use {
+                  BitmapFactory.decodeStream(it)
                 }
+              }.getOrNull()
+              withContext(Dispatchers.Main) {
+                if (bm != null) avBmp = bm
               }
             }
           }
+        }
       }
     }
-    DeckSection("// 07 // MODEL-HUB", "HF SEARCH",
-      "07" in folded, { tog("07") }, DkCyn) {
-      OutlinedTextField(
-        hfQ, { hfQ = it }, Modifier.fillMaxWidth()
-      )
-      Spacer(Modifier.height(4.dp))
+    DeckSection(
+      "// 07 // MODEL-HUB", "HF SEARCH",
+      "07" in folded, { tog("07") }, DkCyn
+    ) {
+      val runHf = {
+        sc.launch(Dispatchers.IO) {
+          val e = URLEncoder.encode(hfQ, "UTF-8")
+          val u = "/api/sys/search?cat=$hfCat&q=$e"
+          val r = NativeApi.get(u, 10000)
+          val a = r?.optJSONArray("items")
+            ?: r?.optJSONArray("results")
+          val ls = if (a == null) {
+            listOf(r?.toString()?.take(120) ?: "Пусто")
+          } else {
+            (0 until a.length()).map { i ->
+              val it = a.opt(i)
+              if (it is JSONObject) {
+                it.optString("id")
+                  .ifEmpty { it.optString("name") }
+              } else it.toString()
+            }.filter { it.isNotEmpty() }
+          }
+          withContext(Dispatchers.Main) { hfRes = ls }
+        }
+      }
       Row(
         Modifier.fillMaxWidth(),
-        Arrangement.spacedBy(4.dp)
+        Arrangement.spacedBy(4.dp),
+        Alignment.CenterVertically
       ) {
-        listOf("gguf", "sd", "lora").forEach { c ->
-          val bd = if (hfCat == c) DkAmb else DkAmbDim
-          DeckKey(c.uppercase(), Modifier.weight(1f), bd) {
-            hfCat = c
+        DeckKey(hfCat.uppercase(), border = DkBrd) {
+          hfCat = when (hfCat) {
+            "lora" -> "sd"; "sd" -> "gguf"; else -> "lora"
           }
         }
-        DeckKey("ПОИСК", Modifier.weight(1.2f), DkCyn) {
-          sc.launch(Dispatchers.IO) {
-            val e = URLEncoder.encode(hfQ, "UTF-8")
-            val u = "/api/sys/search?cat=$hfCat&q=$e"
-            val r = NativeApi.get(u, 10000)
-            val a = r?.optJSONArray("items")
-              ?: r?.optJSONArray("results")
-            val ls = if (a == null) {
-              listOf(r?.toString()?.take(180) ?: "Пусто")
-            } else {
-              (0 until a.length()).map { i ->
-                val it = a.opt(i)
-                if (it is JSONObject) {
-                  it.optString("id")
-                    .ifEmpty { it.optString("name") }
-                } else it.toString()
-              }.filter { it.isNotEmpty() }
-            }
-            withContext(Dispatchers.Main) { hfRes = ls }
+        OutlinedTextField(
+          hfQ, { hfQ = it }, Modifier.weight(1f)
+        )
+        DeckKey("НАЙТИ") { runHf() }
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf("DETAIL", "ANIME", "LIGHTING").forEach { tg ->
+          DeckKey(tg) {
+            hfQ = tg.lowercase(); runHf()
           }
         }
       }
@@ -893,36 +909,54 @@ fun NativeDeckScreen() {
         Text(
           "↓ $id", color = DkTxt, fontFamily = Mono,
           fontSize = 9.sp,
-          modifier = Modifier.fillMaxWidth()
-            .clickable {
-              sc.launch(Dispatchers.IO) {
-                val b = JSONObject()
-                  .put("cat", hfCat)
-                  .put("repo", id)
-                  .put("id", id)
-                NativeApi.post("/api/sys/dl", b, 8000)
-              }
-            }.padding(vertical = 3.dp)
+          modifier = Modifier.fillMaxWidth().clickable {
+            sc.launch(Dispatchers.IO) {
+              val j = JSONObject().put("cat", hfCat)
+                .put("repo", id).put("id", id)
+              NativeApi.post("/api/sys/dl", j, 8000)
+            }
+          }
         )
       }
     }
-    DeckSection("// 08 // WEB-DECK", "LIVE VIEW",
-      "08" in folded, { tog("08") }, DkCyn) {
-      OutlinedTextField(
-        webUrl, { webUrl = it }, Modifier.fillMaxWidth()
-      )
-      val load = {
+    DeckSection(
+      "// 08 // WEB-DECK", "LIVE VIEW",
+      "08" in folded, { tog("08") }, DkCyn
+    ) {
+      val ld = { u0: String ->
+        webUrl = u0
         val th = if (styled) "1" else "0"
-        val enc = URLEncoder.encode(webUrl, "UTF-8")
-        val u = "${NativeApi.BASE}/api/proxy?theme=$th&url=$enc"
+        val e = URLEncoder.encode(u0, "UTF-8")
+        val u = "${NativeApi.BASE}/api/proxy?theme=$th&url=$e"
         wRef?.loadUrl(u)
       }
-      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        DeckKey("ОТКРЫТЬ") { load() }
-        DeckKey("СТИЛЬ") { styled = !styled; load() }
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(4.dp),
+        Alignment.CenterVertically
+      ) {
+        DeckKey("←") { wRef?.goBack() }
+        DeckKey("СТИЛЬ") {
+          styled = !styled; ld(webUrl)
+        }
+        OutlinedTextField(
+          webUrl, { webUrl = it }, Modifier.weight(1f)
+        )
+        DeckKey("ОТКР.") { ld(webUrl) }
         DeckKey("↗") {
-          val i = Intent(Intent.ACTION_VIEW, Uri.parse(webUrl))
-          ctx.startActivity(i)
+          val u = Uri.parse(webUrl)
+          ctx.startActivity(Intent(Intent.ACTION_VIEW, u))
+        }
+      }
+      val hf = "https://huggingface.co"
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(
+          "GOOGLE" to "https://google.com",
+          "HF SD" to "$hf?pipeline_tag=text-to-image",
+          "HF LORA" to "$hf?search=lora",
+          "HF GGUF" to "$hf?search=gguf"
+        ).forEach { (lbl, u) ->
+          DeckKey(lbl) { ld(u) }
         }
       }
       AndroidView(
@@ -939,18 +973,44 @@ fun NativeDeckScreen() {
         }
       )
     }
-    DeckSection("// 09 // TERMUX-SH", "SHELL",
-      "09" in folded, { tog("09") }, DkCyn) {
-      OutlinedTextField(
-        shCmd, { shCmd = it }, Modifier.fillMaxWidth()
-      )
-      Spacer(Modifier.height(4.dp))
-      DeckKey("ВЫПОЛНИТЬ", Modifier.fillMaxWidth(), DkCyn) {
+    DeckSection(
+      "// 09 // TERMUX-SH", "SHELL",
+      "09" in folded, { tog("09") }, DkCyn
+    ) {
+      val runSh = { cmd: String ->
+        shCmd = cmd
         sc.launch(Dispatchers.IO) {
-          val b = JSONObject().put("cmd", shCmd)
-          val r = NativeApi.post("/api/sys/sh", b, 8000)
+          val j = JSONObject().put("cmd", cmd)
+          val r = NativeApi.post("/api/sys/sh", j, 8000)
           val o = r?.toString().orEmpty()
           withContext(Dispatchers.Main) { shOut = o }
+        }
+      }
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(4.dp),
+        Alignment.CenterVertically
+      ) {
+        OutlinedTextField(
+          shCmd, { shCmd = it }, Modifier.weight(1f)
+        )
+        DeckKey("ПУСК", border = DkCyn) { runSh(shCmd) }
+      }
+      val chips = listOf(
+        "CHECK" to "~/bin/deck-check",
+        "ВОССТ." to "nohup bash ~/.shortcuts/ai-hub.sh &",
+        "ДИСК" to "df -h ~",
+        "МОДЕЛИ" to "ls -lh ~/models",
+        "ЛОГИ" to "tail -n 30 ~/.hub.log",
+        "ОШИБКИ" to "grep -i error ~/.hub.log | tail -n 15",
+        "БЭКАП" to "cp ~/hub.py ~/hub.py.bak",
+        "СТОП SD" to "pkill -f sd || true"
+      )
+      chips.chunked(4).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+          row.forEach { (lbl, cmd) ->
+            DeckKey(lbl) { runSh(cmd) }
+          }
         }
       }
       if (shOut.isNotEmpty()) {
