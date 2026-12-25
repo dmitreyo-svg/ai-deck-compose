@@ -348,4 +348,171 @@ fun NativeDeckScreen() {
       }
     }
 }
+    fun bg(k: String) =
+      if (k in folded) "[ + ]" else "[ - ]"
+    val h1 = "[01 // SYS-CTRL] · МОДЕЛЬ И ОЗУ"
+    DeckSection(h1, bg("01"), "01" in folded, { tog("01") }) {
+      DeckKey("СТОП ВСЁ", Modifier.fillMaxWidth(), DkRed) {
+        NativeApi.cancelChat(); voice.cancel(); st = "ГОТОВ"
+        sc.launch(Dispatchers.IO) {
+          NativeApi.post("/api/panic", JSONObject(), 2000)
+        }
+      }
+    }
+    val h2 = "[02 // CHAT-CODE] · ЧАТ, КОД И TTS"
+    DeckSection(h2, bg("02"), "02" in folded, { tog("02") }) {
+      OutlinedTextField(
+        prompt, { prompt = it }, Modifier.fillMaxWidth()
+      )
+      Spacer(Modifier.height(4.dp))
+      DeckKey("ОТПРАВИТЬ", Modifier.fillMaxWidth(), DkAmb) {
+        sendChat(prompt)
+      }
+    }
+    val h3 = "[03 // 3D-BOB] · 3D МОДЕЛИ .PIPE -> STL"
+    DeckSection(h3, bg("03"), "03" in folded, { tog("03") }) {
+      OutlinedTextField(
+        bobCode, { bobCode = it }, Modifier.fillMaxWidth()
+      )
+      Spacer(Modifier.height(4.dp))
+      DeckKey("СОБРАТЬ STL", Modifier.fillMaxWidth(), DkAmb) {
+        sc.launch(Dispatchers.IO) {
+          val b = JSONObject().put("name", "part")
+            .put("fmt", "stl").put("code", bobCode)
+            .put("render", true).put("fix", false)
+          val r = NativeApi.post("/api/bob", b)
+          val o = r?.optString("out").orEmpty()
+          withContext(Dispatchers.Main) { bobOut = o }
+        }
+      }
+      if (bobOut.isNotEmpty()) {
+        Text(bobOut, color = DkCyn, fontSize = 9.sp)
+      }
+    }
+    val h4 = "[04 // IMG-SD] · ГЕНЕРАЦИЯ КАРТИНОК"
+    DeckSection(h4, bg("04"), "04" in folded, { tog("04") }) {
+      var op by remember { mutableStateOf(false) }
+      Box {
+        DeckKey(selSd.ifEmpty { "SD ПО УМОЛЧАНИЮ" }) {
+          op = true
+        }
+        DropdownMenu(op, { op = false }) {
+          (listOf("") + sds).forEach { m ->
+            val lbl = m.ifEmpty { "SD по умолчанию" }
+            DropdownMenuItem(
+              text = { Text(lbl, fontSize = 11.sp) },
+              onClick = {
+                selSd = m; op = false
+                sp.edit().putString("sdm", m).apply()
+                sc.launch(Dispatchers.IO) {
+                  val b = JSONObject().put("sd_model", m)
+                  NativeApi.post("/api/sd/model", b, 3000)
+                }
+              }
+            )
+          }
+        }
+      }
+      Spacer(Modifier.height(4.dp))
+      OutlinedTextField(
+        drawP, { drawP = it }, Modifier.fillMaxWidth()
+      )
+      Spacer(Modifier.height(4.dp))
+      DeckKey("В ОЧЕРЕДЬ SD", Modifier.fillMaxWidth(), DkAmb) {
+        sc.launch(Dispatchers.IO) {
+          val b = JSONObject().put("prompt", drawP)
+            .put("name", "img").put("sd_model", selSd)
+            .put("size", "512").put("steps", "4")
+            .put("cfg", "1.0")
+          NativeApi.post("/api/draw", b, 5000)
+        }
+      }
+    }
+    val h5 = "[05 // OUT-FILES] · ФАЙЛЫ AI-OUT"
+    DeckSection(h5, bg("05"), "05" in folded, { tog("05") }) {
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf("all", "stl", "png", "wav").forEach { x ->
+          DeckKey(x.uppercase(), Modifier.weight(1f)) {
+            fExt = x
+            sc.launch(Dispatchers.IO) {
+              val r = NativeApi.get("/api/files", 4000)
+              val a = r?.optJSONArray("files")
+              val ls = if (a == null) emptyList()
+              else (0 until a.length()).map {
+                a.getString(it)
+              }
+              withContext(Dispatchers.Main) { files = ls }
+            }
+          }
+        }
+      }
+      files.filter {
+        fExt == "all" || it.endsWith(".$fExt", true)
+      }.take(20).forEach {
+        Text(it, color = DkTxt, fontFamily = Mono,
+          fontSize = 9.sp)
+      }
+    }
+    val h6 = "[06 // SETTINGS] · НАСТРОЙКИ ТЕМ И UI"
+    DeckSection(h6, bg("06"), "06" in folded, { tog("06") }) {
+      Text("Скин: DECK · Шрифт: CyberDeck",
+        color = DkMut, fontFamily = Mono, fontSize = 10.sp)
+    }
+    DeckSection("// 07 // MODEL-HUB", "HF SEARCH",
+      "07" in folded, { tog("07") }) {
+      Text("Поиск моделей на Hugging Face",
+        color = DkMut, fontFamily = Mono, fontSize = 10.sp)
+    }
+    DeckSection("// 08 // WEB-DECK", "LIVE VIEW",
+      "08" in folded, { tog("08") }) {
+      OutlinedTextField(
+        webUrl, { webUrl = it }, Modifier.fillMaxWidth()
+      )
+      val load = {
+        val th = if (styled) "1" else "0"
+        val enc = URLEncoder.encode(webUrl, "UTF-8")
+        val u = "${NativeApi.BASE}/api/proxy?theme=$th&url=$enc"
+        wRef?.loadUrl(u)
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        DeckKey("ОТКРЫТЬ") { load() }
+        DeckKey("СТИЛЬ") { styled = !styled; load() }
+        DeckKey("↗") {
+          val i = Intent(Intent.ACTION_VIEW, Uri.parse(webUrl))
+          ctx.startActivity(i)
+        }
+      }
+      AndroidView(
+        Modifier.fillMaxWidth().height(300.dp),
+        factory = { c ->
+          WebView(c).apply {
+            settings.javaScriptEnabled = true
+            webViewClient = WebViewClient()
+            val e = URLEncoder.encode(webUrl, "UTF-8")
+            val u = "${NativeApi.BASE}/api/proxy?theme=1&url=$e"
+            loadUrl(u)
+            wRef = this
+          }
+        }
+      )
+    }
+    DeckSection("// 09 // TERMUX-SH", "SHELL",
+      "09" in folded, { tog("09") }) {
+      OutlinedTextField(
+        shCmd, { shCmd = it }, Modifier.fillMaxWidth()
+      )
+      Spacer(Modifier.height(4.dp))
+      DeckKey("ВЫПОЛНИТЬ", Modifier.fillMaxWidth(), DkCyn) {
+        sc.launch(Dispatchers.IO) {
+          val b = JSONObject().put("cmd", shCmd)
+          val r = NativeApi.post("/api/sys/sh", b, 8000)
+          val o = r?.toString().orEmpty()
+          withContext(Dispatchers.Main) { shOut = o }
+        }
+      }
+      if (shOut.isNotEmpty()) {
+        Text(shOut, color = DkCyn, fontSize = 9.sp)
+      }
+    }
+  }
 }
