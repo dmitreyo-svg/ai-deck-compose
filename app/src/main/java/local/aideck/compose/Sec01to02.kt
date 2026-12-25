@@ -240,7 +240,19 @@ fun Section02(d: DeckState) {
     }
     OutlinedTextField(
       d.prompt, { d.prompt = it },
-      Modifier.fillMaxWidth().height(84.dp)
+      Modifier.fillMaxWidth().height(84.dp),
+      textStyle = androidx.compose.ui.text.TextStyle(
+        color = DkTxt, fontFamily = Mono, fontSize = 12.sp
+      ),
+      colors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = DkTxt,
+        unfocusedTextColor = DkTxt,
+        cursorColor = DkAmb,
+        focusedBorderColor = DkAmb,
+        unfocusedBorderColor = DkAmbDim,
+        focusedContainerColor = DkWell,
+        unfocusedContainerColor = DkWell
+      )
     )
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       DeckKey("+ ФОТО", border = DkCyn, textCol = DkCyn) {

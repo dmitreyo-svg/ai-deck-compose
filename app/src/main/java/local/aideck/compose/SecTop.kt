@@ -27,28 +27,39 @@ fun SecTop(d: DeckState) {
   val micAsk = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestPermission()
   ) { ok -> d.st = if (ok) "ГОТОВ" else "НЕТ MIC" }
+  val ramLow = Regex("^([0-9.]+)G").find(d.badge)
+    ?.groupValues?.get(1)?.toFloatOrNull()
+    ?.let { it < 2.6f } ?: false
+  val hot = Regex("([0-9]+)°C").find(d.badge)
+    ?.groupValues?.get(1)?.toIntOrNull()
+    ?.let { it >= 40 } ?: false
   Row(
     Modifier.fillMaxWidth()
-      .background(DkPan, tagShape(8f))
-      .border(1.dp, DkBrd, tagShape(8f))
+      .background(DkPan, tagShape(10f))
+      .border(1.dp, DkAmbDim, tagShape(10f))
       .drawBehind {
-        drawRect(androidx.compose.ui.graphics.Color(0xFFC4E86B), size = Size(4.dp.toPx(), size.height))
+        drawRect(
+          androidx.compose.ui.graphics.Color(0xFFC4E86B),
+          size = Size(4.dp.toPx(), size.height)
+        )
       }
-      .padding(start = 10.dp, end = 6.dp,
-        top = 7.dp, bottom = 7.dp),
+      .padding(start = 10.dp, end = 8.dp,
+        top = 6.dp, bottom = 6.dp),
     Arrangement.SpaceBetween,
     Alignment.CenterVertically
   ) {
     Text(
-      "[ AI-DECK // 8090 ] TERMUX-NODE",
+      "[ AI-DECK // 8090 ]  TERMUX-NODE",
       color = DkAmb, fontFamily = Mono,
-      fontSize = 10.sp, fontWeight = FontWeight.Bold
+      fontSize = 11.sp, letterSpacing = 1.6.sp,
+      fontWeight = FontWeight.Bold, maxLines = 1
     )
     Text(
-      d.badge, color = DkCyn, fontFamily = Mono,
-      fontSize = 8.sp, maxLines = 1,
+      d.badge,
+      color = if (ramLow || hot) DkAmb else DkCyn,
+      fontFamily = Mono, fontSize = 9.sp, maxLines = 1,
       modifier = Modifier.background(DkWell)
-        .border(1.dp, DkBrd).padding(4.dp, 2.dp)
+        .border(1.dp, DkMut).padding(5.dp, 2.dp)
     )
   }
   Row(
@@ -110,8 +121,11 @@ fun SecTop(d: DeckState) {
   Row(
     Modifier.fillMaxWidth()
       .background(DkPan, cutShape(12f))
-      .border(1.dp, DkBrd, cutShape(12f))
-      .padding(8.dp),
+      .border(1.dp, DkAmbDim, cutShape(12f))
+      .drawBehind {
+        drawRect(DkCyn, size = Size(4.dp.toPx(), size.height))
+      }
+      .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
     Arrangement.SpaceBetween,
     Alignment.CenterVertically
   ) {
@@ -119,7 +133,7 @@ fun SecTop(d: DeckState) {
     Box(
       Modifier.size(116.dp, 132.dp)
         .clip(avSh).background(DkWell)
-        .border(1.dp, DkAmb, avSh)
+        .border(1.dp, DkCyn, avSh)
         .drawBehind {
           drawLine(
             DkCyn, Offset(0f, size.height - 3f),

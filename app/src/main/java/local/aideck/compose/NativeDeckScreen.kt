@@ -20,14 +20,20 @@ fun NativeDeckScreen() {
     NativeVoice(
       ctx = ctx,
       onRms = { d.rms = it },
-      onPart = { if (it.isNotEmpty()) d.prompt = it },
+      onPart = {
+        if (it.startsWith("STT ") || it.startsWith("НЕТ ")) {
+          d.st = it
+        } else if (it.isNotEmpty()) {
+          d.prompt = it
+        }
+      },
       onDone = {
         d.vDown = false
         d.rms = 0f
         if (it.isNotEmpty()) {
           d.prompt = it
           d.sendChat(it)
-        } else {
+        } else if (!d.st.startsWith("STT ") && !d.st.startsWith("НЕТ ")) {
           d.st = "ГОТОВ"
         }
       }
@@ -86,21 +92,19 @@ fun NativeDeckScreen() {
       delay(3000)
     }
   }
-  val ez = CubicBezierEasing(0.2f, 0.85f, 0.32f, 1f)
-  val crt by animateFloatAsState(
-    if (d.crtOff) 1f else 0f,
-    keyframes {
-      durationMillis = 560
-      0f at 0 using ez
-      0.45f at 252 using ez
-      0.78f at 437 using ez
-      1f at 560
-    },
-    label = "crt"
-  )
+  val crtAnim = remember { Animatable(0f) }
+  val crt = crtAnim.value
   LaunchedEffect(d.crtOff) {
     if (d.crtOff) {
-      delay(580)
+      crtAnim.snapTo(0f)
+      crtAnim.animateTo(
+        1f,
+        tween(
+          560,
+          easing = CubicBezierEasing(0.2f, 0.85f, 0.32f, 1f)
+        )
+      )
+      delay(20)
       d.closeApp()
     }
   }

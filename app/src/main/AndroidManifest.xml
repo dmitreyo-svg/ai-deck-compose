@@ -6,6 +6,11 @@
     <queries>
         <package android:name="com.termux" />
     </queries>
+        <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
     <application
         android:label="AI-Deck v2"
         android:icon="@mipmap/ic_launcher"
