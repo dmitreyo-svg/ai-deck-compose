@@ -66,6 +66,11 @@ fun NativeDeckScreen() {
 
   var shCmd by remember { mutableStateOf("") }
   var shOut by remember { mutableStateOf("") }
+  var hfQ by remember { mutableStateOf("") }
+  var hfCat by remember { mutableStateOf("gguf") }
+  var hfRes by remember {
+    mutableStateOf(listOf<String>())
+  }
   var webUrl by remember { mutableStateOf("https://google.com") }
   var styled by remember { mutableStateOf(true) }
   var wRef by remember { mutableStateOf<WebView?>(null) }
@@ -626,8 +631,58 @@ fun NativeDeckScreen() {
     }
     DeckSection("// 07 // MODEL-HUB", "HF SEARCH",
       "07" in folded, { tog("07") }) {
-      Text("Поиск моделей на Hugging Face",
-        color = DkMut, fontFamily = Mono, fontSize = 10.sp)
+      OutlinedTextField(
+        hfQ, { hfQ = it }, Modifier.fillMaxWidth()
+      )
+      Spacer(Modifier.height(4.dp))
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(4.dp)
+      ) {
+        listOf("gguf", "sd", "lora").forEach { c ->
+          val bd = if (hfCat == c) DkAmb else DkAmbDim
+          DeckKey(c.uppercase(), Modifier.weight(1f), bd) {
+            hfCat = c
+          }
+        }
+        DeckKey("ПОИСК", Modifier.weight(1.2f), DkCyn) {
+          sc.launch(Dispatchers.IO) {
+            val e = URLEncoder.encode(hfQ, "UTF-8")
+            val u = "/api/sys/search?cat=$hfCat&q=$e"
+            val r = NativeApi.get(u, 10000)
+            val a = r?.optJSONArray("items")
+              ?: r?.optJSONArray("results")
+            val ls = if (a == null) {
+              listOf(r?.toString()?.take(180) ?: "Пусто")
+            } else {
+              (0 until a.length()).map { i ->
+                val it = a.opt(i)
+                if (it is JSONObject) {
+                  it.optString("id")
+                    .ifEmpty { it.optString("name") }
+                } else it.toString()
+              }.filter { it.isNotEmpty() }
+            }
+            withContext(Dispatchers.Main) { hfRes = ls }
+          }
+        }
+      }
+      hfRes.take(12).forEach { id ->
+        Text(
+          "↓ $id", color = DkTxt, fontFamily = Mono,
+          fontSize = 9.sp,
+          modifier = Modifier.fillMaxWidth()
+            .clickable {
+              sc.launch(Dispatchers.IO) {
+                val b = JSONObject()
+                  .put("cat", hfCat)
+                  .put("repo", id)
+                  .put("id", id)
+                NativeApi.post("/api/sys/dl", b, 8000)
+              }
+            }.padding(vertical = 3.dp)
+        )
+      }
     }
     DeckSection("// 08 // WEB-DECK", "LIVE VIEW",
       "08" in folded, { tog("08") }) {
