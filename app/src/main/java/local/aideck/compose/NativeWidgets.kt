@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -89,53 +90,90 @@ fun DeckSection(
   stripe: Color = DkAmb,
   body: @Composable ColumnScope.() -> Unit
 ) {
-  val sh = remember { boxShape(34f) }
-  Column(
+  val sh = remember {
+    GenericShape { sz, _ ->
+      val c = 28f
+      moveTo(0f, 0f)
+      lineTo(sz.width, 0f)
+      lineTo(sz.width, sz.height)
+      lineTo(c, sz.height)
+      lineTo(0f, sz.height - c)
+      close()
+    }
+  }
+  val titleCol = if (head.startsWith("// ")) {
+    androidx.compose.ui.text.buildAnnotatedString {
+      pushStyle(
+        androidx.compose.ui.text.SpanStyle(
+          color = DkCyn
+        )
+      )
+      append("//")
+      pop()
+      append(head.removePrefix("//"))
+    }
+  } else {
+    androidx.compose.ui.text.AnnotatedString(head)
+  }
+  Box(
     Modifier.fillMaxWidth()
+      .background(Color(0xFF25292C), sh)
+      .padding(1.dp)
       .background(DkPan, sh)
-      .border(1.dp, Color(0xFF25292C), sh)
-      .drawBehind {
-        val c = 12.dp.toPx()
+      .drawWithContent {
+        drawContent()
+        val c = 28f
         val t = 4.dp.toPx()
         val h = size.height
-        val p = Path().apply {
+        val tri = Path().apply {
           moveTo(0f, 0f)
           lineTo(t, 0f)
-          lineTo(t, h - c - t * 0.4f)
-          lineTo(c + t * 0.4f, h - t)
-          lineTo(c, h)
+          lineTo(t, h - c)
           lineTo(0f, h - c)
           close()
         }
-        drawPath(p, stripe)
+        drawPath(tri, DkAmb)
       }
-      .padding(start = 12.dp, end = 10.dp, top = 9.dp, bottom = 9.dp)
   ) {
-    Row(
-      Modifier.fillMaxWidth().clickable { onToggle() },
-      Arrangement.SpaceBetween,
-      Alignment.CenterVertically
+    Column(
+      Modifier.fillMaxWidth()
+        .padding(
+          start = 12.dp, end = 10.dp,
+          top = 9.dp, bottom = 9.dp
+        )
     ) {
-      Text(
-        head, color = DkAmb,
-        fontFamily = Mono, fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.9.sp, maxLines = 1
-      )
-      Text(
-        badge, color = DkCyn,
-        fontFamily = Mono, fontSize = 10.sp,
-        fontWeight = FontWeight.Bold, maxLines = 1
-      )
-    }
-    if (!folded) {
-      Spacer(Modifier.height(7.dp))
-      Box(Modifier.fillMaxWidth().height(1.dp).background(DkAmbDim))
-      Spacer(Modifier.height(7.dp))
-      body()
+      Row(
+        Modifier.fillMaxWidth().clickable {
+          onToggle()
+        },
+        Arrangement.SpaceBetween,
+        Alignment.CenterVertically
+      ) {
+        Text(
+          titleCol, color = DkAmb,
+          fontFamily = Mono, fontSize = 11.sp,
+          fontWeight = FontWeight.Bold,
+          letterSpacing = 0.9.sp, maxLines = 1
+        )
+        Text(
+          badge, color = DkCyn,
+          fontFamily = Mono, fontSize = 10.sp,
+          fontWeight = FontWeight.Bold, maxLines = 1
+        )
+      }
+      if (!folded) {
+        Spacer(Modifier.height(7.dp))
+        Box(
+          Modifier.fillMaxWidth().height(1.dp)
+            .background(DkAmbDim)
+        )
+        Spacer(Modifier.height(7.dp))
+        body()
+      }
     }
   }
 }
+
 @Composable
 fun EqPanel(
   active: Boolean,
