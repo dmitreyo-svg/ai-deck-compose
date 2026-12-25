@@ -413,10 +413,114 @@ fun NativeDeckScreen() {
       if (k in folded) "[ + ]" else "[ - ]"
     val h1 = "[01 // SYS-CTRL] · МОДЕЛЬ И ОЗУ"
     DeckSection(h1, bg("01"), "01" in folded, { tog("01") }) {
-      DeckKey("СТОП ВСЁ", Modifier.fillMaxWidth(), DkRed) {
+      val lp = listOf(
+        "1.7B" to "1.7", "CODER" to "coder",
+        "4B" to "4b", "ONLINE" to "online",
+        "ON-CODE" to "online"
+      )
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(4.dp)
+      ) {
+        lp.forEach { (lbl, key) ->
+          DeckKey(lbl, Modifier.weight(1f).height(34.dp)) {
+            val nx = if (key == "online") "online"
+            else llms.firstOrNull {
+              it.contains(key, true)
+            } ?: key
+            selLlm = nx
+            sc.launch(Dispatchers.IO) {
+              val b = JSONObject().put("model", nx)
+                .put("llm", nx)
+              NativeApi.post("/api/llm/switch", b)
+            }
+          }
+        }
+      }
+      Box(
+        Modifier.fillMaxWidth().background(DkWell)
+          .border(1.dp, DkBrd).padding(6.dp, 3.dp)
+      ) {
+        Text(
+          if (selLlm.isEmpty()) "OFF" else shortM(selLlm),
+          color = DkCyn, fontFamily = Mono, fontSize = 9.sp
+        )
+      }
+      Text(
+        "LLM:${if (selLlm.isEmpty()) "off" else "on"} | $badge",
+        color = Color(0xFFC4E86B),
+        fontFamily = Mono, fontSize = 9.sp
+      )
+      DeckKey(
+        "СТОП ВСЁ", Modifier.fillMaxWidth(),
+        DkRed, Color(0xFFF87171)
+      ) {
         NativeApi.cancelChat(); voice.cancel(); st = "ГОТОВ"
         sc.launch(Dispatchers.IO) {
           NativeApi.post("/api/panic", JSONObject(), 2000)
+        }
+      }
+      DeckKey(
+        "БЭКАП СКРИПТОВ", Modifier.fillMaxWidth(),
+        DkAmbDim, DkAmb
+      ) {
+        sc.launch(Dispatchers.IO) {
+          NativeApi.post("/api/backup", JSONObject(), 5000)
+        }
+      }
+      Text(
+        "RAM USED · $badge", color = DkMut,
+        fontFamily = Mono, fontSize = 8.sp
+      )
+      Box(
+        Modifier.fillMaxWidth().height(5.dp)
+          .background(DkWell).border(1.dp, DkAmbDim)
+      ) {
+        Box(
+          Modifier.fillMaxWidth(0.48f)
+            .fillMaxHeight().background(DkCyn)
+        )
+      }
+      var lOp by remember { mutableStateOf(false) }
+      Box {
+        DeckKey(
+          selLlm.ifEmpty { "Выбрать LLM" },
+          Modifier.fillMaxWidth(), DkBrd, DkTxt
+        ) { lOp = true }
+        DropdownMenu(lOp, { lOp = false }) {
+          llms.forEach { m ->
+            DropdownMenuItem(
+              text = { Text(m, fontSize = 10.sp) },
+              onClick = {
+                selLlm = m; lOp = false
+                sc.launch(Dispatchers.IO) {
+                  val b = JSONObject().put("model", m)
+                    .put("llm", m)
+                  NativeApi.post("/api/llm/switch", b)
+                }
+              }
+            )
+          }
+        }
+      }
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(4.dp)
+      ) {
+        DeckKey("СТАРТ", Modifier.weight(1f), DkAmbDim, DkAmb) {
+          sc.launch(Dispatchers.IO) {
+            NativeApi.post("/api/llm/start", JSONObject(), 5000)
+          }
+        }
+        DeckKey("СТОП LLM", Modifier.weight(1f), DkAmbDim, DkAmb) {
+          sc.launch(Dispatchers.IO) {
+            NativeApi.post("/api/llm/stop", JSONObject(), 4000)
+          }
+        }
+        DeckKey("СТОП ЗАДАЧУ", Modifier.weight(1f), DkAmbDim, DkAmb) {
+          sc.launch(Dispatchers.IO) {
+            NativeApi.post("/api/job/stop", JSONObject(), 4000)
+          }
         }
       }
     }
