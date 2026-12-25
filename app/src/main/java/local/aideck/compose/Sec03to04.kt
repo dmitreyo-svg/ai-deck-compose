@@ -1,0 +1,276 @@
+package local.aideck.compose
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.*
+import org.json.JSONObject
+
+@Composable
+fun Section03(d: DeckState) {
+  val h = "[03 // 3D-BOB] · 3D МОДЕЛИ .PIPE -> STL"
+  DeckSection(h, d.bg("03"), "03" in d.folded, {
+    d.tog("03")
+  }) {
+    var d1 by remember { mutableStateOf("20") }
+    var d2 by remember { mutableStateOf("10") }
+    var d3 by remember { mutableStateOf("15") }
+    var nm by remember { mutableStateOf("part") }
+    var fmt by remember { mutableStateOf("stl") }
+    var ren by remember { mutableStateOf(false) }
+    val buildBob = { code: String, fix: Boolean ->
+      d.bobCode = code
+      d.sc.launch(Dispatchers.IO) {
+        val j = JSONObject()
+          .put("name", nm).put("fmt", fmt)
+          .put("code", code).put("render", ren)
+          .put("fix", fix)
+        val r = NativeApi.post("/api/bob", j)
+        val o = r?.optString("out").orEmpty()
+        withContext(Dispatchers.Main) { d.bobOut = o }
+      }
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(4.dp),
+      Alignment.CenterVertically
+    ) {
+      OutlinedTextField(d1, { d1 = it },
+        Modifier.weight(1f))
+      OutlinedTextField(d2, { d2 = it },
+        Modifier.weight(1f))
+      OutlinedTextField(d3, { d3 = it },
+        Modifier.weight(1f))
+      DeckKey("СОБРАТЬ", Modifier.weight(1.2f),
+        DkCyn, DkCyn) {
+        buildBob("pipe($d1, $d2, $d3)", false)
+      }
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(6.dp)
+    ) {
+      OutlinedTextField(nm, { nm = it },
+        Modifier.weight(1f))
+      DeckKey(fmt, Modifier.weight(1f), DkBrd) {
+        fmt = if (fmt == "stl") "obj" else "stl"
+      }
+    }
+    val rl = if (ren) "✓ Превью (--render)"
+    else "Превью (--render)"
+    DeckKey(rl, border = if (ren) DkAmb else DkBrd) {
+      ren = !ren
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(6.dp)
+    ) {
+      DeckKey("ШАБЛОНЫ .PIPE", Modifier.weight(1f),
+        DkBrd) {
+        d.sc.launch(Dispatchers.IO) {
+          NativeApi.get("/api/pipes", 3000)
+        }
+      }
+      DeckKey("ОБНОВИТЬ", border = DkAmbDim,
+        textCol = DkAmb) {
+        d.sc.launch(Dispatchers.IO) {
+          NativeApi.get("/api/pipes", 3000)
+        }
+      }
+    }
+    DeckKey(
+      "СОХРАНИТЬ .PIPE", Modifier.fillMaxWidth(),
+      DkAmbDim, DkAmb
+    ) {
+      d.sc.launch(Dispatchers.IO) {
+        val j = JSONObject()
+          .put("name", nm).put("code", d.bobCode)
+        NativeApi.post("/api/pipe/save", j, 4000)
+      }
+    }
+    OutlinedTextField(
+      d.bobCode, { d.bobCode = it },
+      Modifier.fillMaxWidth().height(76.dp),
+      label = { Text("Код .pipe", fontSize = 10.sp) }
+    )
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(6.dp)
+    ) {
+      DeckKey("СОБРАТЬ", Modifier.weight(1f),
+        DkAmbDim, DkAmb) { buildBob(d.bobCode, false) }
+      DeckKey("СОБРАТЬ И ПОЧИНИТЬ",
+        Modifier.weight(1f), DkAmbDim, DkAmb) {
+        buildBob(d.bobCode, true)
+      }
+    }
+    if (d.bobOut.isNotEmpty()) {
+      Text(d.bobOut, color = DkCyn, fontSize = 9.sp)
+    }
+  }
+}
+
+@Composable
+fun Section04(d: DeckState) {
+  val h = "[04 // IMG-SD] · ГЕНЕРАЦИЯ КАРТИНОК"
+  DeckSection(h, d.bg("04"), "04" in d.folded, {
+    d.tog("04")
+  }) {
+    var str by remember { mutableFloatStateOf(0.65f) }
+    var sz by remember { mutableStateOf("512") }
+    var stp by remember { mutableStateOf("6") }
+    var cfg by remember { mutableStateOf("1.5") }
+    var dNm by remember { mutableStateOf("img") }
+    var l1 by remember { mutableStateOf(false) }
+    var w1 by remember { mutableFloatStateOf(0.7f) }
+    var l2 by remember { mutableStateOf(true) }
+    var w2 by remember { mutableFloatStateOf(1.0f) }
+    var op by remember { mutableStateOf(false) }
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(6.dp)
+    ) {
+      DeckKey("ФОТО С ТЕЛЕФОНА",
+        Modifier.weight(1.4f), DkAmb, DkAmb) {}
+      DeckKey("СБРОС ФОТО",
+        Modifier.weight(1f), DkAmbDim, DkAmb) {
+        d.sc.launch(Dispatchers.IO) {
+          val j = JSONObject()
+          NativeApi.post("/api/sd/clear_ref", j, 3000)
+        }
+      }
+    }
+    Text(
+      "STRENGTH: ${"%.2f".format(str)}",
+      color = DkMut, fontFamily = Mono, fontSize = 9.sp
+    )
+    Slider(str, { str = it }, valueRange = 0.1f..1f)
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(4.dp)
+    ) {
+      listOf(
+        Triple("ЭСКИЗ 384×1", "384", "1"),
+        Triple("АВАТАР 512×2", "512", "2"),
+        Triple("ДЕТАЛЬ 512×3", "512", "3")
+      ).forEach { (lbl, s0, t0) ->
+        DeckKey(lbl, Modifier.weight(1f),
+          DkAmbDim, DkAmb) {
+          sz = s0; stp = t0; cfg = "1.0"
+        }
+      }
+    }
+    DeckKey("ПРОМПТ ИЗ ЧАТА", Modifier.fillMaxWidth(),
+      DkAmbDim, DkAmb) {
+      d.drawP = d.reply.ifEmpty { d.prompt }
+    }
+    val ps = listOf(
+      "TURBO" to "turbo", "EPIC" to "epic",
+      "DREAM" to "dream", "ANIME" to "meina",
+      "BOOK" to "counterfeit", "GHOST" to "ghost",
+      "ONLINE" to "online"
+    )
+    ps.chunked(4).forEach { row ->
+      Row(
+        Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(4.dp)
+      ) {
+        row.forEach { (lbl, k) ->
+          DeckKey(lbl, Modifier.weight(1f),
+            DkAmbDim, DkAmb) {
+            val m = if (k == "online") "online"
+            else d.sds.firstOrNull {
+              it.contains(k, true)
+            } ?: k
+            d.selSd = m
+            d.sp.edit().putString("sdm", m).apply()
+            d.sc.launch(Dispatchers.IO) {
+              val j = JSONObject().put("sd_model", m)
+              NativeApi.post("/api/sd/model", j, 3000)
+            }
+          }
+        }
+      }
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Checkbox(l1, { l1 = it })
+      Text("add_detail", color = DkTxt,
+        fontSize = 9.sp, modifier = Modifier.weight(1f))
+      Slider(w1, { w1 = it }, Modifier.weight(1f),
+        valueRange = 0f..1.5f)
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Checkbox(l2, { l2 = it })
+      Text("lcm-lora-sdv1-5", color = DkTxt,
+        fontSize = 9.sp, modifier = Modifier.weight(1f))
+      Slider(w2, { w2 = it }, Modifier.weight(1f),
+        valueRange = 0f..1.5f)
+    }
+    Box(Modifier.fillMaxWidth()) {
+      val cur = d.selSd.ifEmpty { "SD по умолчанию" }
+      DeckKey(cur, Modifier.fillMaxWidth(), DkBrd) {
+        op = true
+      }
+      DropdownMenu(op, { op = false }) {
+        (listOf("") + d.sds).forEach { m ->
+          val t = m.ifEmpty { "SD по умолчанию" }
+          DropdownMenuItem(
+            text = { Text(t, fontSize = 10.sp) },
+            onClick = {
+              d.selSd = m
+              op = false
+              d.sp.edit().putString("sdm", m).apply()
+              d.sc.launch(Dispatchers.IO) {
+                val j = JSONObject().put("sd_model", m)
+                NativeApi.post("/api/sd/model", j, 3000)
+              }
+            }
+          )
+        }
+      }
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(4.dp)
+    ) {
+      OutlinedTextField(sz, { sz = it },
+        Modifier.weight(1f))
+      OutlinedTextField(stp, { stp = it },
+        Modifier.weight(1f))
+      OutlinedTextField(cfg, { cfg = it },
+        Modifier.weight(1f))
+    }
+    OutlinedTextField(
+      d.drawP, { d.drawP = it }, Modifier.fillMaxWidth(),
+      label = {
+        Text("Промпт на английском", fontSize = 10.sp)
+      }
+    )
+    OutlinedTextField(dNm, { dNm = it },
+      Modifier.fillMaxWidth())
+    DeckKey("В ОЧЕРЕДЬ DRAW.SH",
+      Modifier.fillMaxWidth(), DkAmbDim, DkAmb) {
+      d.sc.launch(Dispatchers.IO) {
+        val j = JSONObject().put("prompt", d.drawP)
+          .put("name", dNm).put("sd_model", d.selSd)
+          .put("size", sz).put("steps", stp)
+          .put("cfg", cfg)
+        NativeApi.post("/api/draw", j, 5000)
+      }
+    }
+    DeckKey("GIF ИЗ КАДРА", border = DkCyn,
+      textCol = DkCyn) {
+      d.sc.launch(Dispatchers.IO) {
+        val j = JSONObject()
+        NativeApi.post("/api/sd/gif", j, 8000)
+      }
+    }
+  }
+}

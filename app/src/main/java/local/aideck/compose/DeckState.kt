@@ -1,0 +1,152 @@
+package local.aideck.compose
+import android.app.Activity
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaPlayer
+import android.webkit.WebView
+import androidx.compose.runtime.*
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import java.net.URL
+
+class DeckState(
+  val ctx: Context,
+  val sc: CoroutineScope
+) {
+  val sp = ctx.getSharedPreferences("aideck_v3", 0)
+  val ids = listOf(
+    "01", "02", "03", "04", "05",
+    "06", "07", "08", "09"
+  )
+  var st by mutableStateOf("ГОТОВ")
+  var badge by mutableStateOf("--G · --°C")
+  var llms by mutableStateOf(listOf<String>())
+  var selLlm by mutableStateOf("")
+  var sds by mutableStateOf(listOf<String>())
+  var selSd by mutableStateOf(
+    sp.getString("sdm", "") ?: ""
+  )
+  var skin by mutableStateOf(
+    sp.getString("skin", "DECK") ?: "DECK"
+  )
+  var ttsOn by mutableStateOf(true)
+  var vWho by mutableStateOf("Ирина (ж)")
+  var prof by mutableStateOf("Чат")
+  var prompt by mutableStateOf("")
+  var reply by mutableStateOf("")
+  var bobCode by mutableStateOf("")
+  var bobOut by mutableStateOf("")
+  var drawP by mutableStateOf("")
+  var files by mutableStateOf(listOf<String>())
+  var fExt by mutableStateOf("all")
+  var pvName by mutableStateOf("")
+  var pvBmp by mutableStateOf<Bitmap?>(null)
+  var mp by mutableStateOf<MediaPlayer?>(null)
+  var hfQ by mutableStateOf("")
+  var hfCat by mutableStateOf("lora")
+  var hfRes by mutableStateOf(listOf<String>())
+  var webUrl by mutableStateOf("https://google.com")
+  var styled by mutableStateOf(true)
+  var wRef by mutableStateOf<WebView?>(null)
+  var shCmd by mutableStateOf("")
+  var shOut by mutableStateOf("")
+  var vDown by mutableStateOf(false)
+  var rms by mutableFloatStateOf(0f)
+  var crtOff by mutableStateOf(false)
+  var avBmp by mutableStateOf<Bitmap?>(null)
+  var folded by mutableStateOf(
+    ids.filter {
+      sp.getBoolean("f_$it", it != "04")
+    }.toSet()
+  )
+  lateinit var voice: NativeVoice
+
+  fun tog(k: String) {
+    folded = if (k in folded) folded - k else folded + k
+    sp.edit().putBoolean("f_$k", k in folded).apply()
+  }
+
+  fun bg(k: String) =
+    if (k in folded) "[ + ]" else "[ - ]"
+
+  fun shortM(v: String): String {
+    val n = v.substringAfterLast('/')
+      .substringBeforeLast('.')
+    if (n.isEmpty()) return "--"
+    if (n.startsWith("online", true)) return "ONLINE"
+    return n.take(9).uppercase()
+  }
+
+  fun cleanTts(raw: String): String {
+    val dot = RegexOption.DOT_MATCHES_ALL
+    var t = raw
+      .replace(Regex("```.*?```", dot), " ")
+      .replace(Regex("`[^`\\n]+`"), " ")
+      .replace(Regex("\\[?DRAW:[^\\]\\n]*\\]?"), " ")
+      .replace(Regex("https?://\\S+"), " ")
+      .replace(Regex("[*_#>~]+"), " ")
+      .replace(Regex("\\s+"), " ").trim()
+    val lead = Regex(
+      "^(конечно|хорошо|да|привет|вот|итак)[!,.\\s—-]+",
+      RegexOption.IGNORE_CASE
+    )
+    while (lead.containsMatchIn(t)) {
+      t = lead.replace(t, "").trim()
+    }
+    return t.split(Regex("(?<=[.!?])\\s+"))
+      .take(2).joinToString(" ").take(220).trim()
+  }
+
+  fun speak(raw: String) {
+    val q = cleanTts(raw)
+    if (!ttsOn || q.isEmpty()) return
+    sc.launch(Dispatchers.IO) {
+      val b = JSONObject().put("text", q)
+      NativeApi.post("/api/tts", b, 15000)
+    }
+  }
+
+  fun sendChat(txt: String) {
+    val q = txt.trim()
+    if (q.isEmpty()) return
+    st = "ДУМАЕТ..."
+    reply = "ИИ думает..."
+    sc.launch(Dispatchers.IO) {
+      val b = JSONObject()
+        .put("prompt", q)
+        .put("profile", "general")
+        .put("image", "")
+      val r = NativeApi.post(
+        "/api/chat", b, trackChat = true
+      )
+      val o = r?.optString("reply")
+        ?.ifEmpty { r.optString("error") }
+        ?: "Остановлено."
+      withContext(Dispatchers.Main) {
+        reply = o
+        st = "ГОТОВ"
+        speak(o)
+      }
+    }
+  }
+
+  fun loadAvatar() {
+    sc.launch(Dispatchers.IO) {
+      val t = System.currentTimeMillis()
+      val u = "${NativeApi.BASE}/files/avatar.png?t=$t"
+      val bm = runCatching {
+        URL(u).openStream().use {
+          BitmapFactory.decodeStream(it)
+        }
+      }.getOrNull()
+      withContext(Dispatchers.Main) {
+        if (bm != null) avBmp = bm
+      }
+    }
+  }
+
+  fun closeApp() {
+    (ctx as? Activity)?.finishAndRemoveTask()
+  }
+}
