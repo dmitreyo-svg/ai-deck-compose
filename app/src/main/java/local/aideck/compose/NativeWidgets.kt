@@ -191,7 +191,6 @@ fun DeckSection(
   }
 }
 
-@Composable
 @Composable private fun eqPulse(active: Boolean): Int { var t by remember { mutableIntStateOf(0) }; LaunchedEffect(active) { while (active) { t = (t + 1) % 1000; kotlinx.coroutines.delay(95L) } }; return t }
 @Composable
 fun EqPanel(
