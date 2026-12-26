@@ -1,6 +1,8 @@
 package local.aideck.compose
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -95,7 +97,30 @@ fun SlicerWindow(onClose: () -> Unit) {
       }
     }
   }
-  Column(Modifier.fillMaxSize().background(Color(0xFF0A0C0E)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  val tabOrder = listOf("bed", "layers", "cfg")
+  var dragSum by remember { mutableFloatStateOf(0f) }
+  Column(
+    Modifier
+      .fillMaxSize()
+      .background(Color(0xFF0A0C0E))
+      .statusBarsPadding()
+      .navigationBarsPadding()
+      .padding(8.dp)
+      .pointerInput(tab) {
+        detectHorizontalDragGestures(
+          onDragStart = { dragSum = 0f },
+          onHorizontalDrag = { _, dx -> dragSum += dx },
+          onDragEnd = {
+            val i = tabOrder.indexOf(tab)
+            if (dragSum < -110f && i < tabOrder.lastIndex) tab = tabOrder[i + 1]
+            else if (dragSum > 110f) {
+              if (i > 0) tab = tabOrder[i - 1] else onClose()
+            }
+          }
+        )
+      },
+    verticalArrangement = Arrangement.spacedBy(6.dp)
+  ) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
       DeckKey("ДЕКА", Modifier.weight(1f), DkBrd, DkTxt) { onClose() }
       DeckKey("STL: ${SlicerNav.file.ifEmpty { "ВЫБРАТЬ" }.take(12)}", Modifier.weight(1.6f), DkAmb, DkAmb) {

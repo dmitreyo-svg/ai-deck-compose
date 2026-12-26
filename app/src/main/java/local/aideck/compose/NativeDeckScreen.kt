@@ -147,6 +147,7 @@ fun NativeDeckScreen() {
     }
     else -> 0.008f
   }
+  if (WebNav.open) { WebWindow(d) { WebNav.open = false }; return }
   if (SlicerNav.open) { SlicerWindow { SlicerNav.open = false }; return }
   Box(Modifier.fillMaxSize().dotGrid().background(Color.Black)) {
   Column(

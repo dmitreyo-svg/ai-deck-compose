@@ -166,6 +166,8 @@ fun DeckSection(
         Arrangement.SpaceBetween,
         Alignment.CenterVertically
       ) {
+        val secId = Regex("0[1-9]").find(head)?.value ?: "09"
+        DeckTabIcon(secId, if (secId in listOf("03", "04")) DkAmb else DkCyn)
         Text(
           titleCol, color = DkAmb,
           fontFamily = Mono, fontSize = 11.sp,

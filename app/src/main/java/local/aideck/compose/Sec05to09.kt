@@ -416,9 +416,8 @@ fun Section08(d: DeckState) {
         showLinks = !showLinks
       }
       DeckKey("ОТКР.", border = DkCyn, textCol = DkCyn) { openReader(d.webUrl, true) }
-      DeckKey("↗") {
-        d.ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.webUrl)))
-      }
+      DeckKey("ОКНО ↗", border = DkAmb, textCol = DkAmb) { WebNav.url = d.webUrl; WebNav.open = true }
+      DeckKey("↗") { openCustomTab(d.ctx, d.webUrl) }
     }
 
     OutlinedTextField(
