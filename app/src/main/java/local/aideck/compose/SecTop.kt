@@ -209,7 +209,19 @@ fun SecTop(d: DeckState) {
           }
           d.vDown = true
           d.st = "СЛУШАЮ"
-          d.voice.start()
+          runCatching {
+          val ri = android.content.Intent(
+            android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+          ).putExtra(
+            android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+            android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+          ).putExtra(
+            android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ru-RU"
+          )
+          (ctx as android.app.Activity).startActivityForResult(ri, 72)
+        }.onFailure {
+          d.st = "STT ACTIVITY: ${it.javaClass.simpleName}"
+        }
         },
         onUp = { c ->
           d.vDown = false
