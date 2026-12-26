@@ -23,7 +23,7 @@ object WebNav {
 fun openCustomTab(ctx: android.content.Context, rawUrl: String) {
   val u = Uri.parse(rawUrl)
   val i = Intent(Intent.ACTION_VIEW, u).apply {
-    putExtra("android.support.customtabs.extra.SESSION", null as android.os.IBinder?)
+    putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
     putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF0A0C0E.toInt())
     putExtra("android.support.customtabs.extra.EXTRA_ENABLE_INSTANT_APPS", true)
     putExtras(Bundle())
