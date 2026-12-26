@@ -80,12 +80,17 @@ class DeckState(
 
   fun cleanTts(raw: String): String {
     val dot = RegexOption.DOT_MATCHES_ALL
+    val ciDot = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     var t = raw
+      .replace(Regex("<think>.*?</think>", ciDot), " ")
+      .replace(Regex("<think>.*$", ciDot), " ")
       .replace(Regex("```.*?```", dot), " ")
-      .replace(Regex("`[^`\\n]+`"), " ")
+      .replace(Regex("`([^`\\n]+)`"), "$1")
+      .replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1")
       .replace(Regex("\\[?DRAW:[^\\]\\n]*\\]?"), " ")
       .replace(Regex("https?://\\S+"), " ")
-      .replace(Regex("[*_#>~]+"), " ")
+      .replace(Regex("[*_#>|~]+"), " ")
+      .replace(Regex("^\\s*[-–—•]+\\s*"), "")
       .replace(Regex("\\s+"), " ").trim()
     val lead = Regex(
       "^(конечно|хорошо|да|привет|вот|итак)[!,.\\s—-]+",
@@ -108,8 +113,13 @@ class DeckState(
       val b = JSONObject().put("text", q)
         .put("voice", onnx)
       val r = NativeApi.post("/api/tts", b, 60000)
-      val fn = r?.optString("file")
-        ?.ifEmpty { "tts.wav" } ?: "tts.wav"
+      if (r == null || r.has("error")) {
+        withContext(Dispatchers.Main) {
+          st = "TTS ERR: ${r?.optString("error")?.take(16) ?: "NO RESP"}"
+        }
+        return@launch
+      }
+      val fn = r.optString("file").ifEmpty { "tts.wav" } }
       val t = System.currentTimeMillis()
       val u = "${NativeApi.BASE}/files/$fn?t=$t"
       val f = java.io.File(ctx.cacheDir, "tts.wav")
@@ -132,7 +142,23 @@ class DeckState(
         runCatching { mp?.release() }
         runCatching {
           val pl = MediaPlayer()
-          pl.setDataSource(f.absolutePath)
+          pl.setAudioAttributes(
+            android.media.AudioAttributes.Builder()
+              .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+              .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+              .build()
+          )
+          pl.setOnErrorListener { _, what, extra ->
+            st = "MP ERR: $what/$extra"
+            true
+          }
+          pl.setOnCompletionListener {
+            it.release()
+            if (mp === it) mp = null
+          }
+          java.io.FileInputStream(f).use { fis ->
+            pl.setDataSource(fis.fd)
+          }
           pl.prepare()
           pl.start()
           mp = pl
