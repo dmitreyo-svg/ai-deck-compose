@@ -1,5 +1,6 @@
 package local.aideck.compose
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.input.pointer.pointerInput
@@ -22,6 +23,17 @@ object SlicerNav {
 fun SlicerWindow(onClose: () -> Unit) {
   val sc = rememberCoroutineScope()
   val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("slicer_prefs", 0)
+  var view3d by remember { mutableStateOf(true) }
+  var yaw by remember { mutableFloatStateOf(0.55f) }
+  var pitch by remember { mutableFloatStateOf(0.68f) }
+  var stepPct by remember { mutableFloatStateOf(1f) }
+  var posX by remember { mutableFloatStateOf(90f) }
+  var posY by remember { mutableFloatStateOf(90f) }
+  var supOn by remember { mutableStateOf(false) }
+  var showW by remember { mutableStateOf(true) }
+  var showI by remember { mutableStateOf(true) }
+  var showT by remember { mutableStateOf(false) }
+  var brkTxt by remember { mutableStateOf("") }
   var tab by remember { mutableStateOf("bed") }
   val isLand = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
   var layerH by remember { mutableFloatStateOf(prefs.getFloat("layerH", 0.2f)) }
@@ -73,12 +85,12 @@ fun SlicerWindow(onClose: () -> Unit) {
   val loadLayer: (Int) -> Unit = { idx ->
     if (gcode.isNotEmpty()) sc.launch(Dispatchers.IO) {
       val enc = URLEncoder.encode(gcode, "UTF-8")
-      val r = NativeApi.get("/api/slicer/layer?file=$enc&idx=$idx", 10000)
+      val r = NativeApi.get("/api/slicer/layer?file=$enc&idx=$idx&span=${if (view3d) 12 else 1}", 10000)
       val arr = r?.optJSONArray("segs")
       val sL = ArrayList<FloatArray>(); val kL = ArrayList<String>()
       if (arr != null) for (i in 0 until arr.length()) {
         val it = arr.optJSONArray(i) ?: continue
-        sL.add(floatArrayOf(it.optDouble(0).toFloat(), it.optDouble(1).toFloat(), it.optDouble(2).toFloat(), it.optDouble(3).toFloat()))
+        sL.add(floatArrayOf(it.optDouble(0).toFloat(), it.optDouble(1).toFloat(), it.optDouble(2).toFloat(), it.optDouble(3).toFloat(), it.optDouble(5, 0.0).toFloat()))
         kL.add(it.optString(4, "W"))
       }
       withContext(Dispatchers.Main) {
@@ -100,7 +112,7 @@ fun SlicerWindow(onClose: () -> Unit) {
     sc.launch(Dispatchers.IO) {
       val j = JSONObject().put("file", SlicerNav.file).put("layer", layerH.toDouble())
         .put("infill", inf).put("walls", walls).put("brim", brim).put("pattern", pat)
-        .put("scale", scalePct).put("rot", rotDeg).put("nozzle", noz).put("bed", bed).put("nozzle_d", nozD.toDouble()).put("adaptive", adapt)
+        .put("scale", scalePct).put("rot", rotDeg).put("nozzle", noz).put("bed", bed).put("nozzle_d", nozD.toDouble()).put("adaptive", adapt).put("pos_x", posX.toDouble()).put("pos_y", posY.toDouble()).put("supports", supOn)
       val r = NativeApi.post("/api/slicer/run", j, 45000)
       val fn = r?.optString("file").orEmpty()
       val ly = (r?.optInt("layers") ?: 1).coerceAtLeast(1)
@@ -108,6 +120,8 @@ fun SlicerWindow(onClose: () -> Unit) {
         if (fn.isNotEmpty()) {
           gcode = fn; totalLay = ly; curLay = 0; tab = "layers"
           val warn = if (r?.optBoolean("fit_bed", true) == false) " · >180ММ!" else ""
+          val bk = r?.optJSONObject("breakdown")
+          brkTxt = if (bk == null) "" else "СТ:${bk.optJSONObject("W")?.optDouble("g", 0.0)}г ЗАП:${bk.optJSONObject("I")?.optDouble("g", 0.0)}г ПОД:${bk.optJSONObject("S")?.optDouble("g", 0.0)}г"
           info = "$fn · $ly сл. · ${r?.optDouble("grams", 0.0)} г · ~${r?.optInt("est_min")} м$warn"
           loadLayer(0)
         } else info = "ERR: ${r?.optString("error").orEmpty().take(30)}"
@@ -157,7 +171,15 @@ fun SlicerWindow(onClose: () -> Unit) {
     Text(info, color = DkAmb, fontFamily = Mono, fontSize = 9.sp, maxLines = 1)
     if (tab != "cfg") {
       Box(Modifier.fillMaxWidth().weight(if (isLand) 1.35f else 1f).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim)) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(
+          Modifier.fillMaxSize().pointerInput(view3d) {
+            if (view3d) detectDragGestures { ch, d ->
+              ch.consume()
+              yaw += d.x * 0.008f
+              pitch = (pitch + d.y * 0.007f).coerceIn(0.18f, 1.48f)
+            }
+          }
+        ) {
           val side = min(size.width, size.height) - 16f
           val ox = (size.width - side) * 0.5f; val oy = (size.height - side) * 0.5f
           val k = side / 180f
@@ -187,9 +209,25 @@ fun SlicerWindow(onClose: () -> Unit) {
               style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f)
             )
           }
-          segs.forEachIndexed { idx, sg ->
-            val col = when (kinds.getOrNull(idx)) { "O" -> Color(0xFFF87171); "I" -> DkAmb; "W" -> DkCyn; else -> DkMut.copy(0.3f) }
-            drawLine(col, Offset(ox + sg[0] * k, oy + side - sg[1] * k), Offset(ox + sg[2] * k, oy + side - sg[3] * k), if (kinds.getOrNull(idx) == "T") 0.8f else 2f)
+          val lim = (segs.size * stepPct).toInt()
+          val cy = kotlin.math.cos(yaw)
+          val sy = kotlin.math.sin(yaw)
+          val cp = kotlin.math.cos(pitch)
+          val sp = kotlin.math.sin(pitch)
+          segs.take(lim).forEachIndexed { idx, sg ->
+            val kd = kinds.getOrNull(idx) ?: "W"
+            if (kd == "W" && !showW) return@forEachIndexed
+            if (kd == "I" && !showI) return@forEachIndexed
+            if (kd == "T" && !showT) return@forEachIndexed
+            val z0 = if (view3d && sg.size > 4) sg[4] else 0f
+            val a0 = sg[0] - 90f; val b0 = sg[1] - 90f
+            val a1 = sg[2] - 90f; val b1 = sg[3] - 90f
+            val p0x = ox + side * 0.5f + (a0 * cy - b0 * sy) * k
+            val p0y = oy + side * 0.5f + ((a0 * sy + b0 * cy) * sp - z0 * cp) * k
+            val p1x = ox + side * 0.5f + (a1 * cy - b1 * sy) * k
+            val p1y = oy + side * 0.5f + ((a1 * sy + b1 * cy) * sp - z0 * cp) * k
+            val col = when (kinds.getOrNull(idx)) { "S" -> Color(0xFF4ADE80); "O" -> Color(0xFFF87171); "I" -> DkAmb; "W" -> DkCyn; else -> DkMut.copy(0.3f) }
+            drawLine(col, Offset(p0x, p0y), Offset(p1x, p1y), if (kinds.getOrNull(idx) == "T") 0.8f else 2f)
           }
         }
       }
@@ -202,6 +240,14 @@ fun SlicerWindow(onClose: () -> Unit) {
       Slider(value = curLay.toFloat(), onValueChange = { curLay = it.toInt().coerceIn(0, (totalLay - 1).coerceAtLeast(0)); loadLayer(curLay) },
         valueRange = 0f..(totalLay - 1).coerceAtLeast(1).toFloat(),
         colors = SliderDefaults.colors(thumbColor = DkAmb, activeTrackColor = DkCyn, inactiveTrackColor = DkWell))
+      if (brkTxt.isNotEmpty()) Text(brkTxt, color = DkAmb, fontFamily = Mono, fontSize = 7.sp)
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        DeckKey(if (view3d) "3D" else "2D", Modifier.weight(1f)) { view3d = !view3d; loadLayer(curLay) }
+        DeckKey("СТ", Modifier.weight(1f), if (showW) DkCyn else DkBrd) { showW = !showW }
+        DeckKey("ЗАП", Modifier.weight(1f), if (showI) DkAmb else DkBrd) { showI = !showI }
+        DeckKey("ХОЛ", Modifier.weight(1f), if (showT) DkTxt else DkBrd) { showT = !showT }
+      }
+      Slider(value = stepPct, onValueChange = { stepPct = it }, valueRange = 0.05f..1f)
     } else if (tab == "bed") {
       Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
         DeckKey("МАСШТАБ $scalePct%", Modifier.weight(1f)) { scalePct = if (scalePct == 100) 75 else if (scalePct == 75) 125 else 100 }
@@ -216,6 +262,10 @@ fun SlicerWindow(onClose: () -> Unit) {
         DeckKey("ШАБЛОН: ${if (pat == "grid") "СЕТКА ±45°" else "ЛИНИИ"}", Modifier.fillMaxWidth()) { pat = if (pat == "grid") "lines" else "grid" }
         DeckKey("АДГЕЗИЯ: ${brim.uppercase()}", Modifier.fillMaxWidth()) { brim = if (brim == "skirt") "brim" else if (brim == "brim") "none" else "skirt" }
         DeckKey("АДАПТИВНЫЙ СЛОЙ: ${if (adapt) "ВКЛ" else "ВЫКЛ"}", Modifier.fillMaxWidth()) { adapt = !adapt }
+                DeckKey("ПОДДЕРЖКИ: ${if (supOn) "ВКЛ" else "ВЫКЛ"}", Modifier.fillMaxWidth()) { supOn = !supOn }
+        DeckKey("СДВИГ X:${posX.toInt()} Y:${posY.toInt()}", Modifier.fillMaxWidth()) {
+          posX = if (posX < 90f) 90f else if (posX < 120f) 120f else 60f
+        }
         DeckKey("ПЛАСТИК: $mat", Modifier.fillMaxWidth()) { mat = if (mat == "PLA") "PETG" else if (mat == "PETG") "TPU" else "PLA" }
       }
     }
