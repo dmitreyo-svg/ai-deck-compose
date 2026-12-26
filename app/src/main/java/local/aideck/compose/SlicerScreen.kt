@@ -51,13 +51,6 @@ fun SlicerWindow(onClose: () -> Unit) {
       if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }.filter { it.endsWith(".stl", true) }
     }
   }
-  LaunchedEffect(playing, totalLay, tab) {
-    while (playing && tab == "layers" && totalLay > 1) {
-      kotlinx.coroutines.delay(140L)
-      curLay = (curLay + 1) % totalLay
-      loadLayer(curLay)
-    }
-  }
   val loadLayer: (Int) -> Unit = { idx ->
     if (gcode.isNotEmpty()) sc.launch(Dispatchers.IO) {
       val enc = URLEncoder.encode(gcode, "UTF-8")
@@ -72,6 +65,13 @@ fun SlicerWindow(onClose: () -> Unit) {
       withContext(Dispatchers.Main) {
         layZ = (r?.optDouble("z") ?: 0.0).toFloat(); segs = sL; kinds = kL
       }
+    }
+  }
+  LaunchedEffect(playing, totalLay, tab) {
+    while (playing && tab == "layers" && totalLay > 1) {
+      kotlinx.coroutines.delay(140L)
+      curLay = (curLay + 1) % totalLay
+      loadLayer(curLay)
     }
   }
   val runSlice = {
