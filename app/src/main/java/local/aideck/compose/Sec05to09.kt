@@ -390,10 +390,37 @@ fun Section07(d: DeckState) {
       Text(dlSt, color = DkCyn,
         fontFamily = Mono, fontSize = 9.sp)
     }
+    var pickId by remember { mutableStateOf("") }
+    var pickBmp by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var pickMsg by remember { mutableStateOf("") }
+    LaunchedEffect(pickId) {
+      pickBmp = null
+      if (pickId.isEmpty()) return@LaunchedEffect
+      pickMsg = "ЗАГРУЗКА ПРЕВЬЮ..."
+      val b = withContext(Dispatchers.IO) {
+        runCatching {
+          val enc = URLEncoder.encode(pickId, "UTF-8")
+          val c = URL("${NativeApi.BASE}/api/sys/preview?id=$enc").openConnection() as java.net.HttpURLConnection
+          c.connectTimeout = 5000; c.readTimeout = 15000
+          val raw = if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null
+          c.disconnect()
+          raw?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        }.getOrNull()
+      }
+      pickBmp = b
+      pickMsg = if (b != null) pickId else "НЕТ ПРЕВЬЮ: $pickId"
+    }
+    if (pickId.isNotEmpty()) {
+      Text(pickMsg, color = DkAmb, fontFamily = Mono, fontSize = 8.sp, maxLines = 1)
+      pickBmp?.let { bm ->
+        Image(bm.asImageBitmap(), null, Modifier.fillMaxWidth().height(170.dp).border(1.dp, DkAmbDim), contentScale = ContentScale.Fit)
+      }
+    }
     d.hfRes.take(12).forEach { id ->
       Row(
         Modifier.fillMaxWidth()
-          .background(DkWell).border(1.dp, DkBrd)
+          .background(DkWell).border(1.dp, if (pickId == id) DkAmb else DkBrd)
+          .clickable { pickId = id }
           .padding(horizontal = 6.dp, vertical = 4.dp),
         Arrangement.spacedBy(6.dp),
         Alignment.CenterVertically
