@@ -147,6 +147,7 @@ fun NativeDeckScreen() {
     }
     else -> 0.008f
   }
+  if (SlicerNav.open) { SlicerWindow { SlicerNav.open = false }; return }
   Box(Modifier.fillMaxSize().dotGrid().background(Color.Black)) {
   Column(
     Modifier.fillMaxSize()

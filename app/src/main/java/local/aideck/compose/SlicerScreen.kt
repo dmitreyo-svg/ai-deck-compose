@@ -1,0 +1,169 @@
+package local.aideck.compose
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.*
+import java.net.URLEncoder
+import kotlin.math.min
+import kotlinx.coroutines.*
+import org.json.JSONObject
+
+object SlicerNav {
+  var open by mutableStateOf(false)
+  var file by mutableStateOf("")
+}
+@Composable
+fun SlicerWindow(onClose: () -> Unit) {
+  val sc = rememberCoroutineScope()
+  val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("slicer_prefs", 0)
+  var tab by remember { mutableStateOf("bed") }
+  var layerH by remember { mutableFloatStateOf(prefs.getFloat("layerH", 0.2f)) }
+  var nozD by remember { mutableFloatStateOf(prefs.getFloat("nozD", 0.4f)) }
+  var adapt by remember { mutableStateOf(prefs.getBoolean("adapt", false)) }
+  var playing by remember { mutableStateOf(false) }
+  var stlList by remember { mutableStateOf<List<String>>(emptyList()) }
+  var walls by remember { mutableIntStateOf(prefs.getInt("walls", 2)) }
+  var inf by remember { mutableIntStateOf(prefs.getInt("inf", 20)) }
+  var pat by remember { mutableStateOf(prefs.getString("pat", "grid") ?: "grid") }
+  var brim by remember { mutableStateOf(prefs.getString("brim", "skirt") ?: "skirt") }
+  var mat by remember { mutableStateOf(prefs.getString("mat", "PLA") ?: "PLA") }
+  LaunchedEffect(layerH, nozD, adapt, walls, inf, pat, brim, mat) {
+    prefs.edit().putFloat("layerH", layerH).putFloat("nozD", nozD)
+      .putBoolean("adapt", adapt).putInt("walls", walls).putInt("inf", inf)
+      .putString("pat", pat).putString("brim", brim).putString("mat", mat).apply()
+  }
+  var scalePct by remember { mutableIntStateOf(100) }
+  var rotDeg by remember { mutableIntStateOf(0) }
+  var gcode by remember { mutableStateOf("") }
+  var totalLay by remember { mutableIntStateOf(1) }
+  var curLay by remember { mutableIntStateOf(0) }
+  var layZ by remember { mutableFloatStateOf(0f) }
+  var segs by remember { mutableStateOf<List<FloatArray>>(emptyList()) }
+  var kinds by remember { mutableStateOf<List<String>>(emptyList()) }
+  var info by remember { mutableStateOf("ВЫБЕРИ ДЕТАЛЬ И НАЖМИ НАРЕЗАТЬ") }
+  LaunchedEffect(Unit) {
+    stlList = withContext(Dispatchers.IO) {
+      val a = NativeApi.get("/api/files", 5000)?.optJSONArray("files")
+      if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }.filter { it.endsWith(".stl", true) }
+    }
+  }
+  LaunchedEffect(playing, totalLay, tab) {
+    while (playing && tab == "layers" && totalLay > 1) {
+      kotlinx.coroutines.delay(140L)
+      curLay = (curLay + 1) % totalLay
+      loadLayer(curLay)
+    }
+  }
+  val loadLayer: (Int) -> Unit = { idx ->
+    if (gcode.isNotEmpty()) sc.launch(Dispatchers.IO) {
+      val enc = URLEncoder.encode(gcode, "UTF-8")
+      val r = NativeApi.get("/api/slicer/layer?file=$enc&idx=$idx", 10000)
+      val arr = r?.optJSONArray("segs")
+      val sL = ArrayList<FloatArray>(); val kL = ArrayList<String>()
+      if (arr != null) for (i in 0 until arr.length()) {
+        val it = arr.optJSONArray(i) ?: continue
+        sL.add(floatArrayOf(it.optDouble(0).toFloat(), it.optDouble(1).toFloat(), it.optDouble(2).toFloat(), it.optDouble(3).toFloat()))
+        kL.add(it.optString(4, "W"))
+      }
+      withContext(Dispatchers.Main) {
+        layZ = (r?.optDouble("z") ?: 0.0).toFloat(); segs = sL; kinds = kL
+      }
+    }
+  }
+  val runSlice = {
+    val noz = if (mat == "PETG") 240 else if (mat == "TPU") 225 else 210
+    val bed = if (mat == "PETG") 80 else if (mat == "TPU") 50 else 60
+    info = "НАРЕЗКА..."
+    sc.launch(Dispatchers.IO) {
+      val j = JSONObject().put("file", SlicerNav.file).put("layer", layerH.toDouble())
+        .put("infill", inf).put("walls", walls).put("brim", brim).put("pattern", pat)
+        .put("scale", scalePct).put("rot", rotDeg).put("nozzle", noz).put("bed", bed).put("nozzle_d", nozD.toDouble()).put("adaptive", adapt)
+      val r = NativeApi.post("/api/slicer/run", j, 45000)
+      val fn = r?.optString("file").orEmpty()
+      val ly = (r?.optInt("layers") ?: 1).coerceAtLeast(1)
+      withContext(Dispatchers.Main) {
+        if (fn.isNotEmpty()) {
+          gcode = fn; totalLay = ly; curLay = 0; tab = "layers"
+          val warn = if (r?.optBoolean("fit_bed", true) == false) " · >180ММ!" else ""
+          info = "$fn · $ly сл. · ${r?.optDouble("grams", 0.0)} г · ~${r?.optInt("est_min")} м$warn"
+          loadLayer(0)
+        } else info = "ERR: ${r?.optString("error").orEmpty().take(30)}"
+      }
+    }
+  }
+  Column(Modifier.fillMaxSize().background(Color(0xFF0A0C0E)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+      DeckKey("ДЕКА", Modifier.weight(1f), DkBrd, DkTxt) { onClose() }
+      DeckKey("STL: ${SlicerNav.file.ifEmpty { "ВЫБРАТЬ" }.take(12)}", Modifier.weight(1.6f), DkAmb, DkAmb) {
+        if (stlList.isNotEmpty()) {
+          val i = (stlList.indexOf(SlicerNav.file) + 1) % stlList.size
+          SlicerNav.file = stlList[i]
+          gcode = ""; segs = emptyList(); playing = false; info = "ВЫБРАН: ${SlicerNav.file}"
+        }
+      }
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+      listOf("bed" to "СТОЛ", "layers" to "СЛОИ", "cfg" to "ПАРАМЕТРЫ").forEach { (id, cap) ->
+        DeckKey(cap, Modifier.weight(1f), if (tab == id) DkCyn else DkBrd, if (tab == id) DkCyn else DkMut) { tab = id }
+      }
+    }
+    Text(info, color = DkAmb, fontFamily = Mono, fontSize = 9.sp, maxLines = 1)
+    if (tab != "cfg") {
+      Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim)) {
+        Canvas(Modifier.fillMaxSize()) {
+          val side = min(size.width, size.height) - 16f
+          val ox = (size.width - side) * 0.5f; val oy = (size.height - side) * 0.5f
+          val k = side / 180f
+          for (g in 0..18) {
+            val c = if (g == 9) DkAmb.copy(0.35f) else DkBrd.copy(0.45f)
+            drawLine(c, Offset(ox + g * 10f * k, oy), Offset(ox + g * 10f * k, oy + side), 1f)
+            drawLine(c, Offset(ox, oy + g * 10f * k), Offset(ox + side, oy + g * 10f * k), 1f)
+          }
+          segs.forEachIndexed { idx, sg ->
+            val col = when (kinds.getOrNull(idx)) { "O" -> Color(0xFFF87171); "I" -> DkAmb; "W" -> DkCyn; else -> DkMut.copy(0.3f) }
+            drawLine(col, Offset(ox + sg[0] * k, oy + side - sg[1] * k), Offset(ox + sg[2] * k, oy + side - sg[3] * k), if (kinds.getOrNull(idx) == "T") 0.8f else 2f)
+          }
+        }
+      }
+    }
+    if (tab == "layers") {
+      Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text("Сл. ${curLay + 1}/$totalLay · Z=${"%.2f".format(layZ)} · СТ/ЗАП/НАВ", color = DkCyn, fontFamily = Mono, fontSize = 8.sp)
+        DeckKey(if (playing) "СТОП" else "АНИМ.", border = DkAmbDim, textCol = DkAmb) { playing = !playing }
+      }
+      Slider(value = curLay.toFloat(), onValueChange = { curLay = it.toInt().coerceIn(0, (totalLay - 1).coerceAtLeast(0)); loadLayer(curLay) },
+        valueRange = 0f..(totalLay - 1).coerceAtLeast(1).toFloat(),
+        colors = SliderDefaults.colors(thumbColor = DkAmb, activeTrackColor = DkCyn, inactiveTrackColor = DkWell))
+    } else if (tab == "bed") {
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+        DeckKey("МАСШТАБ $scalePct%", Modifier.weight(1f)) { scalePct = if (scalePct == 100) 75 else if (scalePct == 75) 125 else 100 }
+        DeckKey("ПОВОРОТ $rotDeg°", Modifier.weight(1f)) { rotDeg = (rotDeg + 90) % 360 }
+      }
+    } else {
+      Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        DeckKey("СОПЛО: $nozD мм", Modifier.fillMaxWidth()) { nozD = if (nozD < 0.3f) 0.4f else if (nozD < 0.5f) 0.6f else 0.2f }
+        DeckKey("СЛОЙ: $layerH мм", Modifier.fillMaxWidth()) { layerH = if (layerH < 0.14f) 0.16f else if (layerH < 0.18f) 0.2f else if (layerH < 0.24f) 0.28f else 0.12f }
+        DeckKey("СТЕНКИ: $walls", Modifier.fillMaxWidth()) { walls = (walls % 3) + 1 }
+        DeckKey("ЗАПОЛНЕНИЕ: $inf% ($pat)", Modifier.fillMaxWidth()) { inf = if (inf == 20) 40 else if (inf == 40) 100 else if (inf == 100) 0 else 20 }
+        DeckKey("ШАБЛОН: ${if (pat == "grid") "СЕТКА ±45°" else "ЛИНИИ"}", Modifier.fillMaxWidth()) { pat = if (pat == "grid") "lines" else "grid" }
+        DeckKey("АДГЕЗИЯ: ${brim.uppercase()}", Modifier.fillMaxWidth()) { brim = if (brim == "skirt") "brim" else if (brim == "brim") "none" else "skirt" }
+        DeckKey("АДАПТИВНЫЙ СЛОЙ: ${if (adapt) "ВКЛ" else "ВЫКЛ"}", Modifier.fillMaxWidth()) { adapt = !adapt }
+        DeckKey("ПЛАСТИК: $mat", Modifier.fillMaxWidth()) { mat = if (mat == "PLA") "PETG" else if (mat == "PETG") "TPU" else "PLA" }
+      }
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+      DeckKey("НАРЕЗАТЬ", Modifier.weight(1f), DkCyn, DkCyn) { runSlice() }
+      DeckKey("НА ПРИНТЕР", Modifier.weight(1f), DkAmb, DkAmb) {
+        val target = gcode.ifEmpty { SlicerNav.file }
+        sc.launch(Dispatchers.IO) {
+          val r = NativeApi.post("/api/printer/send", JSONObject().put("file", target), 20000)
+          withContext(Dispatchers.Main) { info = r?.optString("msg").orEmpty().ifEmpty { "ОТПРАВЛЕНО" }.take(34) }
+        }
+      }
+    }
+  }
+}

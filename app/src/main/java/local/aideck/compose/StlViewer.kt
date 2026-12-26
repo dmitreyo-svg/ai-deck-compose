@@ -156,6 +156,7 @@ fun StlViewer3d(fileName: String, onStatus: (String) -> Unit = {}) {
           }
         }
       }
+      DeckKey("СЛАЙСЕР ↗", border = DkCyn, textCol = DkCyn) { SlicerNav.file = fileName; SlicerNav.open = true }
       DeckKey("НА ПРИНТЕР", border = DkAmb, textCol = DkAmb) {
         onStatus("ОТПРАВКА...")
         sc.launch(Dispatchers.IO) {
