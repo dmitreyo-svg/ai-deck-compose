@@ -218,7 +218,7 @@ fun SecTop(d: DeckState) {
           ).putExtra(
             android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ru-RU"
           )
-          (ctx as android.app.Activity).startActivityForResult(ri, 72)
+          (c as? android.app.Activity)?.startActivityForResult(ri, 72)
         }.onFailure {
           d.st = "STT ACTIVITY: ${it.javaClass.simpleName}"
         }
