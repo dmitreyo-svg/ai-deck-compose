@@ -192,6 +192,8 @@ fun DeckSection(
 }
 
 @Composable
+@Composable private fun eqPulse(active: Boolean): Int { var t by remember { mutableIntStateOf(0) }; LaunchedEffect(active) { while (active) { t = (t + 1) % 1000; kotlinx.coroutines.delay(95L) } }; return t }
+@Composable
 fun EqPanel(
   active: Boolean,
   rms: Float,
@@ -223,7 +225,8 @@ fun EqPanel(
     Arrangement.SpaceBetween,
     Alignment.CenterHorizontally
   ) {
-    Canvas(Modifier.fillMaxWidth().height(42.dp)) {
+    val eqTick = eqPulse(active)
+  Canvas(Modifier.fillMaxWidth().height(42.dp)) {
       val cw = size.width / 4f
       val gap = 1.5.dp.toPx()
       val cy = size.height / 2f
@@ -261,11 +264,15 @@ fun EqPanel(
       val bh = 3.2.dp.toPx()
       drawRect(DkCyn, Offset(0f, size.height - bh),
         androidx.compose.ui.geometry.Size(size.width, bh))
+      val wavePos = eqTick % 4
       for (i in 0 until 4) {
         val x0 = i * cw + gap
         val x1 = (i + 1) * cw - gap
         val fl = i % 2 == 0
-        val on = active && (rms * 4f > i * 0.65f)
+        val dist = kotlin.math.abs((wavePos % 4) - i)
+        val wave = (1f - dist * 0.28f).coerceIn(0.22f, 1f)
+        val level = maxOf(wave, (rms * 2.2f).coerceIn(0f, 1f))
+        val on = active
         fun trap(ya: Float, yb: Float, inv: Boolean) =
           Path().apply {
             val ta = if (inv) ins else 0f
@@ -293,14 +300,14 @@ fun EqPanel(
           startY = cy + mid, endY = cy + hh
         )
         if (on) {
-          drawPath(top, met)
-          drawPath(top, Color(0xFFFFF3C4), style = st)
+          drawPath(top, met, alpha = level)
+          drawPath(top, Color(0xFFFFF3C4).copy(alpha = 0.45f + 0.55f * level), style = st)
         } else {
           drawPath(top, DkTxt.copy(0.28f))
         }
         if (active) {
-          drawPath(bot, metC)
-          drawPath(bot, Color(0xFFD8FFF8), style = st)
+          drawPath(bot, metC, alpha = 0.35f + 0.65f * level)
+          drawPath(bot, DkCyn.copy(alpha = 0.55f + 0.45f * level), style = st)
         } else {
           drawPath(bot, DkTxt.copy(0.28f), style = st)
         }
@@ -417,8 +424,17 @@ fun TriVoiceKey(
         style = androidx.compose.ui.graphics.drawscope.Stroke(if (down) 2.5f + rms * 3f else 1.8.dp.toPx())
       )
     }
+    if (down) {
+      Box(
+        Modifier
+          .align(Alignment.BottomCenter)
+          .fillMaxWidth(0.72f)
+          .height(3.dp)
+          .background(DkCyn)
+      )
+    }
     Text(
-      if (down) "СЛУШАЮ..." else "ГОЛОС",
+      if (down) "СЛУШАЮ" else "ГОЛОС",
       color = if (down) Color(0xFFFFD27A) else DkTxt,
       fontFamily = Mono, fontSize = 10.sp,
       fontWeight = FontWeight.Bold,

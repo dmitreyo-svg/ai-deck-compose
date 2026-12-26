@@ -466,6 +466,8 @@ fun Section08(d: DeckState) {
       modifier = Modifier.fillMaxWidth().height(300.dp),
       factory = { c ->
         WebView(c).apply {
+          setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
+          setBackgroundColor(0xFF0B0D0E.toInt())
           settings.javaScriptEnabled = true
           webViewClient = WebViewClient()
           val e = URLEncoder.encode(d.webUrl, "UTF-8")
@@ -481,59 +483,200 @@ fun Section08(d: DeckState) {
 @Composable
 fun Section09(d: DeckState) {
   DeckSection(
-    "// 09 // TERMUX-SH", "SHELL",
+    "// 09 // TERMUX-SH", "CODEX SHELL",
     "09" in d.folded, { d.tog("09") }, DkCyn
   ) {
-    val runSh = { cmd: String ->
-      d.shCmd = cmd
-      d.sc.launch(Dispatchers.IO) {
-        val j = JSONObject().put("cmd", cmd)
-        val r = NativeApi.post("/api/sys/sh", j, 8000)
-        val o = r?.optString("out")
-          ?.ifEmpty { r.optString("error") }
-          ?: "нет ответа"
-        withContext(Dispatchers.Main) { d.shOut = o }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var entries by remember { mutableStateOf<List<Triple<String, String, Boolean>>>(emptyList()) }
+    var hist by remember { mutableStateOf<List<String>>(emptyList()) }
+    var stateTag by remember { mutableStateOf("IDLE") }
+    var armedKey by remember { mutableStateOf("") }
+
+    val expandAlias: (String) -> String = { raw ->
+      val t = raw.trim()
+      when (t.lowercase()) {
+        "/smoke" -> "python3 ~/ai-deck-compose/smoke_hub.py"
+        "/check" -> "cd ~/ai-deck-compose && ./deck_check.sh"
+        "/restart" -> "pkill -f 'python.*hub.py' || true; sleep 1; nohup python -u ~/hub.py > ~/hub.log 2>&1 & sleep 2; head -n 5 ~/hub.log"
+        "/status" -> "cd ~/ai-deck-compose && git status -s && git tag -l 'v3.0.*' | tail -n 3"
+        "/diff" -> "cd ~/ai-deck-compose && git diff --stat"
+        "/logs" -> "tail -n 25 ~/.llama-server.log ~/hub.log"
+        "/err" -> "grep -iE 'error|traceback|fail|killed|oom' ~/hub.log ~/.llama-server.log | tail -n 30 || echo CLEAN"
+        "/disk" -> "df -h ~ && free -h && du -sh ~/models ~/storage/downloads/ai-out"
+        "/models" -> "du -sh ~/models/* ~/storage/downloads/ai-out"
+        "/clean" -> "find ~/storage/downloads/ai-out -maxdepth 1 -type f \\( -name '*_preview.png' -o -name '*_blueprint.svg' \\) -print -delete"
+        "/stop" -> "pkill -f sd-cli && echo STOPPED || echo IDLE"
+        else -> t
       }
     }
-    Row(
-      Modifier.fillMaxWidth(),
-      Arrangement.spacedBy(4.dp),
-      Alignment.CenterVertically
-    ) {
-      OutlinedTextField(
-        d.shCmd, { d.shCmd = it }, Modifier.weight(1f),
-      textStyle = deckFieldStyle(),
-      colors = deckFieldColors()
-    )
-      DeckKey("ПУСК", border = DkCyn, textCol = DkCyn) { runSh(d.shCmd) }
+
+    val runSh: (String) -> Unit = { raw ->
+      val cmd = expandAlias(raw)
+      if (cmd.isNotEmpty()) {
+        armedKey = ""
+        d.shCmd = raw
+        stateTag = "RUN"
+        hist = (listOf(raw.trim()) + hist.filter { it != raw.trim() }).take(5)
+        d.sc.launch(Dispatchers.IO) {
+          val j = JSONObject().put("cmd", cmd)
+          val r = NativeApi.post("/api/sys/sh", j, 30000)
+          val errTxt = r?.optString("error").orEmpty()
+          val outTxt = r?.optString("out").orEmpty()
+          val o = outTxt.ifEmpty { errTxt }.ifEmpty { "нет ответа" }
+          val bad = r == null || (errTxt.isNotEmpty() && outTxt.isEmpty()) ||
+            Regex("(?i)(traceback|syntaxerror|assertionerror|command not found)").containsMatchIn(o)
+          withContext(Dispatchers.Main) {
+            d.shOut = o
+            stateTag = if (bad) "ERR" else "OK"
+            entries = (entries + Triple(cmd, o, bad)).takeLast(8)
+          }
+        }
+      }
     }
+
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .background(DkWell)
+        .border(1.dp, DkBrd)
+        .padding(horizontal = 8.dp, vertical = 4.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Text(
+        "~/ai-deck-compose · native-v3",
+        color = DkTxt,
+        fontFamily = Mono,
+        fontSize = 9.sp,
+        maxLines = 1
+      )
+      val badgeCol = when (stateTag) {
+        "OK" -> DkCyn
+        "ERR" -> Color(0xFFF87171)
+        "RUN" -> DkAmb
+        else -> DkMut
+      }
+      Text(
+        stateTag,
+        color = badgeCol,
+        fontFamily = Mono,
+        fontSize = 9.sp
+      )
+    }
+
     val chips = listOf(
-      "CHECK" to "~/bin/deck-check",
-      "ВОССТ." to "~/bin/deck-check --fix",
-      "ДИСК" to "df -h ~ && free -h",
-      "МОДЕЛИ" to "du -sh ~/models/* ~/storage/downloads/ai-out",
-      "ЛОГИ" to "tail -n 20 ~/.llama-server.log ~/hub.log",
-      "ОШИБКИ" to "grep -iE \"error|traceback|fail|killed|oom\" ~/hub.log ~/.llama-server.log | tail -n 30 || echo CLEAN",
-      "ЧИСТКА 7Д" to "find ~/storage/downloads/ai-out -maxdepth 1 -type f \\( -name \"chat_*.png\" -o -name \"tts*.wav\" \\) -mtime +7 -print -delete",
-      "БЭКАП" to "cp ~/hub.py ~/hub.py.clean",
-      "ПРОВЕРКА ТАР" to "tar -tzf ~/storage/downloads/ai-deck-backup.tar.gz | wc -l",
-      "СТОП SD" to "pkill -f sd-cli && echo STOPPED || echo IDLE",
-      "ОТКАТ UI" to "[ -f ~/hub.py.clean ] && cp ~/hub.py.clean ~/hub.py && echo ROLLBACK_OK || echo NO_CLEAN"
+      Triple("SMOKE", "python3 ~/ai-deck-compose/smoke_hub.py", false),
+      Triple("CHECK", "cd ~/ai-deck-compose && ./deck_check.sh", false),
+      Triple("STATUS", "cd ~/ai-deck-compose && git status -s && git tag -l 'v3.0.*' | tail -n 3", false),
+      Triple("DIFF", "cd ~/ai-deck-compose && git diff --stat", false),
+      Triple("HUB RESTART", "/restart", true),
+      Triple("ЛОГИ", "tail -n 20 ~/.llama-server.log ~/hub.log", false),
+      Triple("ОШИБКИ", "grep -iE \"error|traceback|fail|killed|oom\" ~/hub.log ~/.llama-server.log | tail -n 30 || echo CLEAN", false),
+      Triple("ДИСК", "df -h ~ && free -h", false),
+      Triple("МОДЕЛИ", "du -sh ~/models/* ~/storage/downloads/ai-out", false),
+      Triple("СТОП SD", "pkill -f sd-cli && echo STOPPED || echo IDLE", true),
+      Triple("ЧИСТКА", "/clean", true),
+      Triple("БЭКАП", "cp ~/hub.py ~/hub.py.clean && echo BACKUP_OK", false),
+      Triple("ВОССТ.", "~/bin/deck-check --fix", false),
+      Triple("ПРОВЕРКА ТАР", "tar -tzf ~/storage/downloads/ai-deck-backup.tar.gz | wc -l", false),
+      Triple("ОТКАТ UI", "[ -f ~/hub.py.clean ] && cp ~/hub.py.clean ~/hub.py && echo ROLLBACK_OK || echo NO_CLEAN", true)
     )
-    chips.chunked(4).forEach { row ->
-      Row(
-        Modifier.fillMaxWidth(),
-        Arrangement.spacedBy(4.dp)
-      ) {
-        row.forEach { (lbl, cmd) ->
-          DeckKey(lbl, Modifier.weight(1f)) {
+
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+      chips.forEach { (lbl, cmd, guard) ->
+        val armed = guard && armedKey == lbl
+        DeckKey(
+          if (armed) "ЕЩЁ РАЗ?" else lbl,
+          border = if (armed) DkAmb else DkAmbDim,
+          textCol = if (armed) DkAmb else DkTxt
+        ) {
+          if (guard && !armed) {
+            armedKey = lbl
+          } else {
             runSh(cmd)
           }
         }
       }
     }
-    if (d.shOut.isNotEmpty()) {
-      Text(d.shOut, color = DkCyn, fontSize = 9.sp)
+
+    if (hist.isNotEmpty()) {
+      Row(
+        Modifier
+          .fillMaxWidth()
+          .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+      ) {
+        hist.forEach { hCmd ->
+          DeckKey("↺ ${hCmd.take(18)}", border = DkBrd, textCol = DkMut) {
+            runSh(hCmd)
+          }
+        }
+      }
+    }
+
+    if (entries.isNotEmpty() || d.shOut.isNotEmpty()) {
+      Column(
+        Modifier
+          .fillMaxWidth()
+          .background(Color(0xFF0B0E11))
+          .border(1.dp, DkBrd)
+          .padding(7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+      ) {
+        if (entries.isEmpty()) {
+          Text(d.shOut, color = DkCyn, fontFamily = Mono, fontSize = 9.sp)
+        } else {
+          entries.forEach { (cmdLine, outLine, isBad) ->
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text("› $cmdLine", color = DkAmb, fontFamily = Mono, fontSize = 9.sp)
+              Text(
+                outLine,
+                color = if (isBad) Color(0xFFF87171) else DkCyn,
+                fontFamily = Mono,
+                fontSize = 9.sp
+              )
+            }
+          }
+        }
+        Row(
+          Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+          DeckKey("КОПИРОВАТЬ", Modifier.weight(1f), border = DkAmbDim, textCol = DkAmb) {
+            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+              as? android.content.ClipboardManager
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText("termux-out", d.shOut))
+            d.st = "СКОПИРОВАНО"
+          }
+          DeckKey("ОЧИСТИТЬ", Modifier.weight(1f), border = DkBrd, textCol = DkMut) {
+            entries = emptyList()
+            d.shOut = ""
+            stateTag = "IDLE"
+          }
+        }
+      }
+    }
+
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(5.dp),
+      Alignment.CenterVertically
+    ) {
+      Text("›", color = DkCyn, fontFamily = Mono, fontSize = 14.sp)
+      OutlinedTextField(
+        d.shCmd,
+        { d.shCmd = it },
+        Modifier.weight(1f),
+        textStyle = deckFieldStyle(),
+        colors = deckFieldColors(),
+        placeholder = { Text("команда или /smoke /check /restart", fontSize = 9.sp) }
+      )
+      DeckKey("ПУСК", border = DkCyn, textCol = DkCyn) { runSh(d.shCmd) }
     }
   }
 }

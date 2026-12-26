@@ -156,13 +156,17 @@ class DeckState(
           }
           pl.setOnCompletionListener {
             it.release()
-            if (mp === it) mp = null
+            if (mp === it) {
+              mp = null
+              if (st == "ГОВОРИТ...") st = "ГОТОВ"
+            }
           }
           java.io.FileInputStream(f).use { fis ->
             pl.setDataSource(fis.fd)
           }
           pl.prepare()
           pl.start()
+          st = "ГОВОРИТ..."
           mp = pl
         }.onFailure {
           st = "AUDIO: ${it.message?.take(18)}"

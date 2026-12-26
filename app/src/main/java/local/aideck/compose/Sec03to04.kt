@@ -38,14 +38,16 @@ fun Section03(d: DeckState) {
     LaunchedEffect("03" in d.folded) {
       if ("03" !in d.folded) loadPipes()
     }
+    var eng by remember { mutableStateOf("bob") }
+    var tol by remember { mutableStateOf("") }
     val buildBob = { code: String, fix: Boolean ->
       d.bobCode = code
       d.sc.launch(Dispatchers.IO) {
         val j = JSONObject()
           .put("name", nm).put("fmt", fmt)
           .put("code", code).put("render", ren)
-          .put("fix", fix)
-        val r = NativeApi.post("/api/bob", j, 30000)
+          .put("fix", fix).put("engine", eng).apply { if (tol.isNotEmpty()) put("tol", tol) }
+        val r = NativeApi.post("/api/bob", j, 180000)
         val o = r?.optString("out").orEmpty()
         val nc = r?.optString("code").orEmpty()
         val nf = r?.optString("file").orEmpty()
@@ -156,8 +158,36 @@ fun Section03(d: DeckState) {
       Modifier.fillMaxWidth().height(76.dp),
       textStyle = deckFieldStyle(),
       colors = deckFieldColors(),
-      label = { Text("Код .pipe", fontSize = 10.sp) }
+      label = { Text(if (eng == "openscad") "Код .scad (OpenSCAD)" else "Код .pipe ($eng)", fontSize = 10.sp) }
     )
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(6.dp)
+    ) {
+      listOf("" to "TOL 0", "0.15" to "TOL +0.15", "0.25" to "TOL +0.25").forEach { (v, cap) ->
+        val act = tol == v
+        DeckKey(
+          cap,
+          Modifier.weight(1f),
+          if (act) DkAmb else DkAmbDim,
+          if (act) DkAmb else DkTxt
+        ) { tol = v }
+      }
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(6.dp)
+    ) {
+      listOf("bob" to "BOB", "sculta" to "SCULTA", "openscad" to "OPENSCAD").forEach { (id, cap) ->
+        val act = eng == id
+        DeckKey(
+          cap,
+          Modifier.weight(1f),
+          if (act) DkAmb else DkAmbDim,
+          if (act) DkAmb else DkTxt
+        ) { eng = id }
+      }
+    }
     Row(
       Modifier.fillMaxWidth(),
       Arrangement.spacedBy(6.dp)

@@ -92,16 +92,16 @@ fun SecTop(d: DeckState) {
         .background(androidx.compose.ui.graphics.Color(0xFF1B1F21), mSh)
         .border(1.dp, DkAmb, mSh)
         .clickable {
-          val allF = d.folded.size < d.ids.size
-          d.folded = if (allF) d.ids.toSet()
-          else emptySet()
+          val safeIds = d.ids.filter { it != "08" }
+          val collapse = safeIds.any { it !in d.folded }
+          d.folded = if (collapse) d.ids.toSet() else setOf("08")
           d.ids.forEach {
-            d.sp.edit().putBoolean("f_$it", allF).apply()
+            d.sp.edit().putBoolean("f_$it", it in d.folded).apply()
           }
         },
       Alignment.Center
     ) {
-      Text("-", color = DkAmb, fontFamily = Mono,
+      Text(if (d.ids.any { it != "08" && it !in d.folded }) "-" else "+", color = DkAmb, fontFamily = Mono,
         fontSize = 11.sp)
     }
   }
@@ -240,7 +240,7 @@ fun SecTop(d: DeckState) {
             return@TriVoiceKey
           }
           d.vDown = true
-          d.st = "СЛУШАЮ"
+          d.st = "СЛУШАЮ..."
           d.voice.start()
         },
         onUp = { c ->
@@ -249,7 +249,7 @@ fun SecTop(d: DeckState) {
             d.voice.cancel()
             d.st = "ГОТОВ"
           } else {
-            d.st = "РАСПОЗНАЮ"
+            d.st = "РАСПОЗНАЮ..."
             d.voice.stop()
           }
         }
@@ -303,7 +303,7 @@ fun SecTop(d: DeckState) {
         }.padding(8.dp)
     ) {
       val busy = "ДУМАЕТ" in d.st ||
-        "СЛУШАЮ" in d.st
+        "СЛУШАЮ" in d.st || "ГОВОРИТ" in d.st
       var blk by remember { mutableStateOf(true) }
       var pct by remember { mutableIntStateOf(0) }
       LaunchedEffect(busy) {
