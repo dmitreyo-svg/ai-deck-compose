@@ -1,7 +1,7 @@
 name: Check Kotlin
 on:
   push:
-    branches: [ 'native-v3' ]
+    branches: [ 'native-v3', 'ci-check' ]
 jobs:
   check:
     runs-on: ubuntu-latest
