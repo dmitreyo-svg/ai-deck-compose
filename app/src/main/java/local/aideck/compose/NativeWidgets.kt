@@ -196,7 +196,13 @@ fun DeckSection(
 
 @Composable private fun eqPulse(active: Boolean): Int { var t by remember { mutableIntStateOf(0) }; LaunchedEffect(active) { while (active) { t = (t + 1) % 1000; kotlinx.coroutines.delay(95L) } }; return t }
 @Composable
-fun RetroRadioEq(active: Boolean, modifier: Modifier = Modifier) {
+fun RetroRadioEq(
+  active: Boolean,
+  level: Float = 0f,
+  tickerText: String = "",
+  roleTag: String = "",
+  modifier: Modifier = Modifier
+) {
   val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
   val phase by inf.animateFloat(
     initialValue = 0f,
