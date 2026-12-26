@@ -83,7 +83,7 @@ class DeckState(
     val ciDot = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     var t = raw
       .replace(Regex("<think>.*?</think>", ciDot), " ")
-      .replace(Regex("<think>.*$", ciDot), " ")
+      .replace(Regex("<think>[^\\n]*", RegexOption.IGNORE_CASE), " ")
       .replace(Regex("```.*?```", dot), " ")
       .replace(Regex("`([^`\\n]+)`"), "$1")
       .replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1")
@@ -99,13 +99,15 @@ class DeckState(
     while (lead.containsMatchIn(t)) {
       t = lead.replace(t, "").trim()
     }
-    return t.split(Regex("(?<=[.!?])\\s+"))
+    val out = t.split(Regex("(?<=[.!?])\\s+"))
       .take(2).joinToString(" ").take(220).trim()
+    return out.ifEmpty { "Ответ готов." }
   }
 
   fun speak(raw: String) {
+    if (!ttsOn) { st = "TTS OFF"; return }
     val q = cleanTts(raw)
-    if (!ttsOn || q.isEmpty()) return
+    st = "TTS..."
     val onnx = if ("Руслан" in vWho)
       "ru_RU-ruslan-medium.onnx"
     else "ru_RU-irina-medium.onnx"
