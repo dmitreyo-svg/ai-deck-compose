@@ -336,7 +336,7 @@ fun EqPanel(
     Box(Modifier.fillMaxWidth()) {
       Text(
         "8", color = DkMut, fontFamily = Mono,
-        fontSize = 8.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(start = 10.dp)
+        fontSize = 8.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(start = 10.dp)
       )
     }
   }

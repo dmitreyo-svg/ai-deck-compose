@@ -85,7 +85,6 @@ fun SdGalleryBlock(d: DeckState) {
   val ctx = LocalContext.current
   var open by remember { mutableStateOf(false) }
   var cat by remember { mutableStateOf("all") }
-  var customFolders by remember { mutableStateOf(listOf<String>()) }
   var askFolder by remember { mutableStateOf(false) }
   var newFolder by remember { mutableStateOf("") }
 
