@@ -475,18 +475,68 @@ fun Section04(d: DeckState) {
       textStyle = deckFieldStyle(),
       colors = deckFieldColors()
     )
-    OutlinedTextField(dNm, { dNm = it },
+    var negP by remember { mutableStateOf("lowres, bad anatomy, bad hands, blurry, text, watermark") }
+    var seedTxt by remember { mutableStateOf("") }
+    OutlinedTextField(
+      negP, { negP = it },
       Modifier.fillMaxWidth(),
+      label = { Text("Negative prompt", fontSize = 10.sp) },
       textStyle = deckFieldStyle(),
       colors = deckFieldColors()
     )
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(6.dp)
+    ) {
+      OutlinedTextField(
+        dNm, { dNm = it },
+        Modifier.weight(1f),
+        singleLine = true,
+        label = { Text("Имя (пусто = авто)", fontSize = 10.sp) },
+        textStyle = deckFieldStyle(),
+        colors = deckFieldColors()
+      )
+      OutlinedTextField(
+        seedTxt, { seedTxt = it },
+        Modifier.weight(0.6f),
+        singleLine = true,
+        label = { Text("Seed", fontSize = 10.sp) },
+        textStyle = deckFieldStyle(),
+        colors = deckFieldColors()
+      )
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      Arrangement.spacedBy(6.dp)
+    ) {
+      DeckKey("3D СКЕТЧ", Modifier.weight(1f), DkAmbDim, DkCyn) {
+        val base = d.drawP.trim().ifEmpty { "mechanical bracket" }
+        d.drawP = "$base, industrial product design sketch, isometric orthographic view, white background, crisp ink linework, no text"
+        stp = "6"
+        cfg = "1.8"
+      }
+      DeckKey("×2 АПСКЕЙЛ", Modifier.weight(1f), DkAmbDim, DkAmb) {
+        d.st = "АПСКЕЙЛ ×2..."
+        d.sc.launch(Dispatchers.IO) {
+          val j = JSONObject().put("factor", 2)
+          val r = NativeApi.post("/api/sd/upscale", j, 180000)
+          val fn = r?.optString("file").orEmpty()
+          val er = r?.optString("error").orEmpty()
+          withContext(Dispatchers.Main) {
+            d.st = if (fn.isNotEmpty()) "X2: $fn" else "X2 ERR: ${er.take(18)}"
+          }
+        }
+      }
+    }
     DeckKey("В ОЧЕРЕДЬ DRAW.SH",
       Modifier.fillMaxWidth(), DkAmbDim, DkAmb) {
+      val cleanNm = if (dNm.trim().equals("img", ignoreCase = true)) "" else dNm.trim()
       d.sc.launch(Dispatchers.IO) {
         val j = JSONObject().put("prompt", d.drawP)
-          .put("name", dNm).put("sd_model", d.selSd)
+          .put("name", cleanNm).put("sd_model", d.selSd)
           .put("size", sz).put("steps", stp)
-          .put("cfg", cfg)
+          .put("cfg", cfg).put("neg", negP.trim())
+          .put("seed", seedTxt.trim())
         NativeApi.post("/api/draw", j, 5000)
       }
     }

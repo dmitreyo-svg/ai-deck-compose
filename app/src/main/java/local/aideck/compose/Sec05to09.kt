@@ -423,56 +423,162 @@ fun Section08(d: DeckState) {
     "// 08 // WEB-DECK", "LIVE VIEW",
     "08" in d.folded, { d.tog("08") }, DkCyn
   ) {
-    val ld = { u0: String ->
-      d.webUrl = u0
-      val th = if (d.styled) "1" else "0"
-      val e = URLEncoder.encode(u0, "UTF-8")
-      val u = "${NativeApi.BASE}/api/proxy?theme=$th&url=$e"
-      d.wRef?.loadUrl(u)
+    var direct by remember { mutableStateOf(false) }
+    var prog by remember { mutableIntStateOf(0) }
+    var webSt by remember { mutableStateOf("ГОТОВО") }
+
+    val buildUrl: (String) -> String = { raw ->
+      val u0 = raw.trim().let {
+        if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
+      }
+      if (direct || u0.startsWith("http://127.0.0.1")) {
+        u0
+      } else {
+        val th = if (d.styled) "1" else "0"
+        val e = URLEncoder.encode(u0, "UTF-8")
+        "${NativeApi.BASE}/api/proxy?theme=$th&url=$e"
+      }
     }
+
+    val ld: (String) -> Unit = { u0 ->
+      val norm = u0.trim().let {
+        if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
+      }
+      d.webUrl = norm
+      webSt = "ЗАГРУЗКА..."
+      d.wRef?.loadUrl(buildUrl(norm))
+    }
+
     Row(
       Modifier.fillMaxWidth(),
       Arrangement.spacedBy(4.dp),
       Alignment.CenterVertically
     ) {
       DeckKey("←") { d.wRef?.goBack() }
-      DeckKey("СТИЛЬ", border = DkAmb, textCol = DkAmb) {
-        d.styled = !d.styled
+      DeckKey("↻") { d.wRef?.reload() }
+      val modeLbl = when {
+        direct -> "ПРЯМО"
+        d.styled -> "СТИЛЬ"
+        else -> "ПРОКСИ"
+      }
+      DeckKey(modeLbl, border = DkAmb, textCol = DkAmb) {
+        when {
+          !direct && d.styled -> d.styled = false
+          !direct && !d.styled -> direct = true
+          else -> {
+            direct = false
+            d.styled = true
+          }
+        }
         ld(d.webUrl)
       }
-      OutlinedTextField(
-        d.webUrl, { d.webUrl = it }, Modifier.weight(1f),
-      textStyle = deckFieldStyle(),
-      colors = deckFieldColors()
-    )
-      DeckKey("ОТКР.") { ld(d.webUrl) }
+      DeckKey("ОТКР.", border = DkCyn, textCol = DkCyn) { ld(d.webUrl) }
       DeckKey("↗") {
         val u = Uri.parse(d.webUrl)
         d.ctx.startActivity(Intent(Intent.ACTION_VIEW, u))
       }
     }
+
+    OutlinedTextField(
+      d.webUrl,
+      { d.webUrl = it },
+      Modifier.fillMaxWidth(),
+      singleLine = true,
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors()
+    )
+
     val hf = "https://huggingface.co"
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
       listOf(
         "GOOGLE" to "https://google.com",
         "HF SD" to "$hf?pipeline_tag=text-to-image",
         "HF LORA" to "$hf?search=lora",
-        "HF GGUF" to "$hf?search=gguf"
+        "HF GGUF" to "$hf?search=gguf",
+        "HUB" to "http://127.0.0.1:8090"
       ).forEach { (lbl, u) ->
         DeckKey(lbl) { ld(u) }
       }
     }
+
+    Box(
+      Modifier
+        .fillMaxWidth()
+        .height(3.dp)
+        .background(DkWell)
+    ) {
+      if (prog in 1..99) {
+        Box(
+          Modifier
+            .fillMaxHeight()
+            .fillMaxWidth(prog / 100f)
+            .background(DkCyn)
+        )
+      }
+    }
+
+    Text(webSt, color = DkMut, fontFamily = Mono, fontSize = 8.sp, maxLines = 1)
+
     AndroidView(
-      modifier = Modifier.fillMaxWidth().height(300.dp),
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(320.dp),
       factory = { c ->
         WebView(c).apply {
-          setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
-          setBackgroundColor(0xFF0B0D0E.toInt())
+          setBackgroundColor(0xFF14181C.toInt())
           settings.javaScriptEnabled = true
-          webViewClient = WebViewClient()
-          val e = URLEncoder.encode(d.webUrl, "UTF-8")
-          val u = "${NativeApi.BASE}/api/proxy?theme=1&url=$e"
-          loadUrl(u)
+          settings.domStorageEnabled = true
+          settings.loadsImagesAutomatically = true
+          settings.useWideViewPort = true
+          settings.loadWithOverviewMode = true
+          settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+          webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+              prog = newProgress
+              webSt = if (newProgress in 1..99) "ЗАГРУЗКА $newProgress%" else "ГОТОВО"
+            }
+          }
+          webViewClient = object : WebViewClient() {
+            override fun onReceivedError(
+              view: WebView?,
+              request: android.webkit.WebResourceRequest?,
+              error: android.webkit.WebResourceError?
+            ) {
+              if (request?.isForMainFrame == true) {
+                val desc = error?.description?.toString().orEmpty()
+                if (!direct && d.webUrl.startsWith("http")) {
+                  direct = true
+                  webSt = "ПРОКСИ ERR -> ПРЯМО"
+                  view?.loadUrl(d.webUrl)
+                } else {
+                  webSt = "ERR: $desc"
+                }
+              }
+            }
+
+            override fun onReceivedHttpError(
+              view: WebView?,
+              request: android.webkit.WebResourceRequest?,
+              errorResponse: android.webkit.WebResourceResponse?
+            ) {
+              if (request?.isForMainFrame == true) {
+                val code = errorResponse?.statusCode ?: 0
+                if (code >= 400 && !direct && d.webUrl.startsWith("http")) {
+                  direct = true
+                  webSt = "HTTP $code -> ПРЯМО"
+                  view?.loadUrl(d.webUrl)
+                } else if (code >= 400) {
+                  webSt = "HTTP $code"
+                }
+              }
+            }
+          }
+          loadUrl(buildUrl(d.webUrl))
           d.wRef = this
         }
       }
