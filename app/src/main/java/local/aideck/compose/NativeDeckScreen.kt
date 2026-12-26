@@ -59,7 +59,9 @@ fun NativeDeckScreen() {
       val j = withContext(Dispatchers.IO) {
         NativeApi.get("/api/status", 1800)
       }
-      if (j != null) {
+      if (j == null) {
+        d.st = "HUB OFFLINE"
+      } else {
         val m = j.optJSONObject("mem")
         val av = m?.optDouble("avail") ?: 0.0
         val tp = j.optString("temp", "--")

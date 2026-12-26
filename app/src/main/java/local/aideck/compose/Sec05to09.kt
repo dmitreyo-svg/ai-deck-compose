@@ -275,7 +275,9 @@ fun Section06(d: DeckState) {
       }
     }
     OutlinedTextField(
-      uiJ, { uiJ = it }, Modifier.fillMaxWidth()
+      uiJ, { uiJ = it }, Modifier.fillMaxWidth(),
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors()
     )
     Row(
       Modifier.fillMaxWidth(),
@@ -370,8 +372,10 @@ fun Section07(d: DeckState) {
         }
       }
       OutlinedTextField(
-        d.hfQ, { d.hfQ = it }, Modifier.weight(1f)
-      )
+        d.hfQ, { d.hfQ = it }, Modifier.weight(1f),
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors()
+    )
       DeckKey("НАЙТИ", border = DkAmb, textCol = DkAmb) { runHf() }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -437,8 +441,10 @@ fun Section08(d: DeckState) {
         ld(d.webUrl)
       }
       OutlinedTextField(
-        d.webUrl, { d.webUrl = it }, Modifier.weight(1f)
-      )
+        d.webUrl, { d.webUrl = it }, Modifier.weight(1f),
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors()
+    )
       DeckKey("ОТКР.") { ld(d.webUrl) }
       DeckKey("↗") {
         val u = Uri.parse(d.webUrl)
@@ -495,8 +501,10 @@ fun Section09(d: DeckState) {
       Alignment.CenterVertically
     ) {
       OutlinedTextField(
-        d.shCmd, { d.shCmd = it }, Modifier.weight(1f)
-      )
+        d.shCmd, { d.shCmd = it }, Modifier.weight(1f),
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors()
+    )
       DeckKey("ПУСК", border = DkCyn, textCol = DkCyn) { runSh(d.shCmd) }
     }
     val chips = listOf(

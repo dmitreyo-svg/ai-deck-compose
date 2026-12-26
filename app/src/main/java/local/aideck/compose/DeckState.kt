@@ -113,15 +113,18 @@ class DeckState(
       val t = System.currentTimeMillis()
       val u = "${NativeApi.BASE}/files/$fn?t=$t"
       val f = java.io.File(ctx.cacheDir, "tts.wav")
+      var ttsErr = ""
       val dl = runCatching {
         URL(u).openStream().use { inp ->
           f.outputStream().use { inp.copyTo(it) }
         }
         f.length() > 44L
+      }.onFailure {
+        ttsErr = it.javaClass.simpleName
       }.getOrDefault(false)
       if (!dl) {
         withContext(Dispatchers.Main) {
-          st = "TTS ОШИБКА"
+          st = if (ttsErr.isNotEmpty()) "TTS ERR: $ttsErr" else "TTS ПУСТОЙ WAV"
         }
         return@launch
       }

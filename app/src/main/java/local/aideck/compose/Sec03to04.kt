@@ -287,10 +287,14 @@ fun Section04(d: DeckState) {
           NativeApi.get("/api/sd/status", 2500)
         }
         if (r != null) {
-          val tx = r.optString("text")
-            .ifEmpty { r.optString("status") }
-            .ifEmpty { r.toString().take(120) }
-          sdSt = tx
+          val stg = r.optString("stage")
+            .ifEmpty { if (r.optBoolean("running")) "RUN" else "IDLE" }
+          val mdl = r.optString("model").substringAfterLast("/")
+          val dn = r.optJSONArray("done")?.length() ?: 0
+          val pn = r.optJSONArray("pending")?.length() ?: 0
+          sdSt = "SD [$stg] $mdl · готово: $dn · очередь: $pn"
+        } else {
+          sdSt = "HUB OFFLINE"
         }
         delay(2500)
       }
@@ -418,20 +422,34 @@ fun Section04(d: DeckState) {
       Arrangement.spacedBy(4.dp)
     ) {
       OutlinedTextField(sz, { sz = it },
-        Modifier.weight(1f))
+        Modifier.weight(1f),
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors()
+    )
       OutlinedTextField(stp, { stp = it },
-        Modifier.weight(1f))
+        Modifier.weight(1f),
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors()
+    )
       OutlinedTextField(cfg, { cfg = it },
-        Modifier.weight(1f))
+        Modifier.weight(1f),
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors()
+    )
     }
     OutlinedTextField(
       d.drawP, { d.drawP = it }, Modifier.fillMaxWidth(),
       label = {
         Text("Промпт на английском", fontSize = 10.sp)
-      }
+      },
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors()
     )
     OutlinedTextField(dNm, { dNm = it },
-      Modifier.fillMaxWidth())
+      Modifier.fillMaxWidth(),
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors()
+    )
     DeckKey("В ОЧЕРЕДЬ DRAW.SH",
       Modifier.fillMaxWidth(), DkAmbDim, DkAmb) {
       d.sc.launch(Dispatchers.IO) {
