@@ -156,15 +156,24 @@ fun NativeDeckScreen() {
   }
   val winIdx = if (WebNav.open) 2 else if (SlicerNav.open) 1 else 0
   if (winIdx > 0) {
-    AnimatedContent(
-      targetState = winIdx,
-      transitionSpec = {
-        val dir = if (targetState > initialState) 1 else -1
-        (slideInHorizontally { it * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it * dir } + fadeOut())
+    Box(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize().background(Color(0xFF070A0E)).dotGrid().cyberBackdropBlur(true))
+      CyberOverlayWindow(
+        title = if (winIdx == 2) "WEB-DECK // READER" else "ORCA-MINI // SLICER",
+        accent = if (winIdx == 2) DkCyn else DkAmb,
+        onClose = { WebNav.open = false; SlicerNav.open = false }
+      ) {
+        AnimatedContent(
+          targetState = winIdx,
+          transitionSpec = {
+            val dir = if (targetState > initialState) 1 else -1
+            (slideInHorizontally { it * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it * dir } + fadeOut())
+          }
+        ) { w ->
+          if (w == 2) WebWindow(d) { WebNav.open = false }
+          else SlicerWindow { SlicerNav.open = false }
+        }
       }
-    ) { w ->
-      if (w == 2) WebWindow(d) { WebNav.open = false }
-      else SlicerWindow { SlicerNav.open = false }
     }
     return
   }

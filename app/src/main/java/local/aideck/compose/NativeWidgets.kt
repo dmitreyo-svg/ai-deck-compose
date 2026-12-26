@@ -195,6 +195,70 @@ fun DeckSection(
 
 @Composable private fun eqPulse(active: Boolean): Int { var t by remember { mutableIntStateOf(0) }; LaunchedEffect(active) { while (active) { t = (t + 1) % 1000; kotlinx.coroutines.delay(95L) } }; return t }
 @Composable
+fun RetroRadioEq(active: Boolean, modifier: Modifier = Modifier) {
+  val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
+  val phase by inf.animateFloat(
+    initialValue = 0f,
+    targetValue = 6.283185f,
+    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+      animation = androidx.compose.animation.core.tween(
+        durationMillis = if (active) 950 else 3600,
+        easing = androidx.compose.animation.core.LinearEasing
+      )
+    ),
+    label = "eqPhase"
+  )
+  val peaks = remember { FloatArray(10) { 0.16f } }
+  val bands = listOf("60HZ", "120", "250", "500", "1KHZ", "2KHZ", "4KHZ", "8KHZ", "12K", "16K")
+  Column(
+    modifier
+      .background(Color(0xFF070C10))
+      .border(1.dp, Color(0xFF6EF6FF).copy(alpha = 0.75f))
+      .padding(horizontal = 6.dp, vertical = 4.dp),
+    verticalArrangement = Arrangement.spacedBy(2.dp)
+  ) {
+    Canvas(Modifier.fillMaxWidth().weight(1f)) {
+      val cols = 10
+      val rows = 12
+      val gapX = 3.dp.toPx()
+      val gapY = 2.dp.toPx()
+      val cellW = (size.width - gapX * (cols - 1)) / cols
+      val cellH = (size.height - gapY * (rows - 1)) / rows
+      for (c in 0 until cols) {
+        val w1 = kotlin.math.sin(phase * 2.0f + c * 0.72f) * 0.5f + 0.5f
+        val w2 = kotlin.math.cos(phase * 3.1f - c * 1.15f) * 0.5f + 0.5f
+        val env = 1f - kotlin.math.abs(c - 3.6f) / 7.5f
+        val lvl = if (active) {
+          (0.14f + (w1 * 0.58f + w2 * 0.42f) * 0.84f * env.coerceIn(0.35f, 1f)).coerceIn(0.1f, 1f)
+        } else {
+          (0.08f + w1 * 0.14f * env.coerceIn(0.4f, 1f)).coerceIn(0.08f, 0.28f)
+        }
+        if (lvl >= peaks[c]) peaks[c] = lvl else peaks[c] = (peaks[c] - 0.018f).coerceAtLeast(lvl)
+        val litRows = (lvl * rows).toInt().coerceIn(1, rows)
+        val peakRow = (peaks[c] * (rows - 1)).toInt().coerceIn(0, rows - 1)
+        val x = c * (cellW + gapX)
+        for (r in 0 until rows) {
+          val y = (rows - 1 - r) * (cellH + gapY)
+          val col = when {
+            r == peakRow && active -> Color(0xFFEFFFFF)
+            r >= litRows -> Color(0xFF0D2026)
+            r >= litRows - 2 && active -> Color(0xFFD8FEFF)
+            r >= rows * 0.55f -> Color(0xFF56ECF5)
+            else -> Color(0xFF147E8B)
+          }
+          drawRect(col, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(cellW, cellH))
+        }
+      }
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+      bands.forEach { b ->
+        Text(b, color = Color(0xFF6EF6FF).copy(alpha = 0.72f), fontFamily = Mono, fontSize = 5.sp, maxLines = 1)
+      }
+    }
+  }
+}
+
+@Composable
 fun EqPanel(
   active: Boolean,
   rms: Float,

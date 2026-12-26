@@ -23,6 +23,7 @@ fun SlicerWindow(onClose: () -> Unit) {
   val sc = rememberCoroutineScope()
   val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("slicer_prefs", 0)
   var tab by remember { mutableStateOf("bed") }
+  val isLand = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
   var layerH by remember { mutableFloatStateOf(prefs.getFloat("layerH", 0.2f)) }
   var nozD by remember { mutableFloatStateOf(prefs.getFloat("nozD", 0.4f)) }
   var adapt by remember { mutableStateOf(prefs.getBoolean("adapt", false)) }
@@ -155,7 +156,7 @@ fun SlicerWindow(onClose: () -> Unit) {
     }
     Text(info, color = DkAmb, fontFamily = Mono, fontSize = 9.sp, maxLines = 1)
     if (tab != "cfg") {
-      Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim)) {
+      Box(Modifier.fillMaxWidth().weight(if (isLand) 1.35f else 1f).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim)) {
         Canvas(Modifier.fillMaxSize()) {
           val side = min(size.width, size.height) - 16f
           val ox = (size.width - side) * 0.5f; val oy = (size.height - side) * 0.5f

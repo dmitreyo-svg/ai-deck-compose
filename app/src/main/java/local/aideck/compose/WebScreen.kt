@@ -33,6 +33,7 @@ fun openCustomTab(ctx: android.content.Context, rawUrl: String) {
 @Composable
 fun WebWindow(d: DeckState, onClose: () -> Unit) {
   var mode by remember { mutableStateOf("text") }
+  val isLand = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
   var title by remember { mutableStateOf("") }
   var body by remember { mutableStateOf("") }
   var links by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
@@ -68,7 +69,7 @@ fun WebWindow(d: DeckState, onClose: () -> Unit) {
   LaunchedEffect(Unit) { if (body.isEmpty()) loadPage(WebNav.url, false) }
   Column(
     Modifier.fillMaxSize().background(Color(0xFF0A0C0E))
-      .statusBarsPadding().navigationBarsPadding().padding(8.dp)
+      .statusBarsPadding().navigationBarsPadding().padding(horizontal = if (isLand) 12.dp else 8.dp, vertical = if (isLand) 4.dp else 8.dp)
       .pointerInput(mode) {
         detectHorizontalDragGestures(
           onDragStart = { drag = 0f },
