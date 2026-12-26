@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
 
-private fun androidx.compose.ui.Modifier.dotGrid(): androidx.compose.ui.Modifier =
+fun androidx.compose.ui.Modifier.dotGrid(): androidx.compose.ui.Modifier =
   this.then(drawBehind {
     val step = 14.dp.toPx()
     val rad = 1.dp.toPx()
