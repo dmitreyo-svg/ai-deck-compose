@@ -119,7 +119,7 @@ class DeckState(
         }
         return@launch
       }
-      val fn = r.optString("file").ifEmpty { "tts.wav" } }
+      val fn = r.optString("file").ifEmpty { "tts.wav" }
       val t = System.currentTimeMillis()
       val u = "${NativeApi.BASE}/files/$fn?t=$t"
       val f = java.io.File(ctx.cacheDir, "tts.wav")
