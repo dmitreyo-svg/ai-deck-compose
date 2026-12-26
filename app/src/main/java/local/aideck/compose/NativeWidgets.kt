@@ -1,4 +1,5 @@
 package local.aideck.compose
+import androidx.compose.animation.core.animateFloat
 import android.view.MotionEvent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*

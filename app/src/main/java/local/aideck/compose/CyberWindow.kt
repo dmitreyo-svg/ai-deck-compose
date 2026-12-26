@@ -88,7 +88,7 @@ fun CyberOverlayWindow(
           Arrangement.SpaceBetween, Alignment.CenterVertically
         ) {
           Text("▮▮ $title", color = accent, fontFamily = Mono, fontSize = 9.sp, maxLines = 1)
-          Row(Arrangement.spacedBy(6.dp)) {
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DeckKey("_", border = DkCyn, textCol = DkCyn) { minimized = true }
             DeckKey("0,0", border = DkBrd, textCol = DkMut) { offX = 0f; offY = 0f }
           }
