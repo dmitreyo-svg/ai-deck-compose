@@ -11,6 +11,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
+
+private fun androidx.compose.ui.Modifier.dotGrid(): androidx.compose.ui.Modifier =
+  this.then(androidx.compose.ui.draw.drawBehind {
+    val step = 14.dp.toPx()
+    val rad = 1.dp.toPx()
+    val col = androidx.compose.ui.graphics.Color(0x33D99A26)
+    var y = step * 0.5f
+    while (y < size.height) {
+      var x = step * 0.5f
+      while (x < size.width) {
+        drawCircle(col, rad, androidx.compose.ui.geometry.Offset(x, y))
+        x += step
+      }
+      y += step
+    }
+  })
+
 @Composable
 fun NativeDeckScreen() {
   val ctx = LocalContext.current
@@ -129,7 +146,7 @@ fun NativeDeckScreen() {
     }
     else -> 0.008f
   }
-  Box(Modifier.fillMaxSize().background(Color.Black)) {
+  Box(Modifier.fillMaxSize().dotGrid().background(Color.Black)) {
   Column(
     Modifier.fillMaxSize()
       .graphicsLayer(

@@ -23,220 +23,118 @@ import java.net.URLEncoder
 
 @Composable
 fun Section05(d: DeckState) {
-  val h = "[05 // OUT-FILES] · ФАЙЛЫ AI-OUT"
-  DeckSection(h, d.bg("05"), "05" in d.folded, {
-    d.tog("05")
-  }) {
-    var stor by remember { mutableStateOf("") }
+  DeckSection("[05 // OUT-FILES] · ФАЙЛЫ AI-OUT", d.bg("05"), "05" in d.folded, { d.tog("05") }) {
+    var storHead by remember { mutableStateOf("") }
+    var sysRows by remember { mutableStateOf<List<Triple<String, String, Double>>>(emptyList()) }
+    var armDel by remember { mutableStateOf("") }
+    val thumbs = remember { mutableStateMapOf<String, android.graphics.Bitmap?>() }
+    val ext3d = listOf(".stl", ".3mf", ".step", ".glb", ".obj")
+    val isImg: (String) -> Boolean = { n ->
+      val lo = n.lowercase()
+      lo.endsWith(".png") || lo.endsWith(".jpg") || lo.endsWith(".webp")
+    }
+    val shareFile: (String, String) -> Unit = { cat, fn ->
+      val enc = URLEncoder.encode(fn, "UTF-8")
+      val txt = if (cat == "ai-out") "${NativeApi.BASE}/files/$enc" else "models/$cat/$fn"
+      val sh = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"; putExtra(Intent.EXTRA_TEXT, txt)
+      }
+      d.ctx.startActivity(Intent.createChooser(sh, fn))
+    }
     val ld = {
       d.sc.launch(Dispatchers.IO) {
-        val r = NativeApi.get("/api/files", 4000)
-        val a = r?.optJSONArray("files")
-        val ls = if (a == null) emptyList()
-        else (0 until a.length()).map {
-          a.getString(it)
-        }
+        val a = NativeApi.get("/api/files", 4000)?.optJSONArray("files")
+        val ls = if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }
         val st = NativeApi.get("/api/sys/storage", 4000)
-        val tx = if (st != null) {
-          val sb = StringBuilder()
-          val df = st.optDouble("df", 0.0)
-          val dt = st.optDouble("dt", 0.0)
-          val rf = st.optDouble("rf", 0.0)
-          val mg = st.optDouble("mg", 0.0)
-          sb.append("ДИСК %.2f/%.2f ГБ · ОЗУ %.2f ГБ · МОДЕЛИ %.2f ГБ".format(df, dt, rf, mg))
+        val rows = ArrayList<Triple<String, String, Double>>()
+        val head = if (st != null) {
           val cats = st.optJSONObject("cats")
-          if (cats != null) {
-            listOf("llm", "sd", "lora", "tts").forEach { k ->
-              val arr = cats.optJSONArray(k)
-              if (arr != null && arr.length() > 0) {
-                var sum = 0.0
-                for (i in 0 until arr.length()) {
-                  sum += arr.optJSONObject(i)?.optDouble("mb", 0.0) ?: 0.0
-                }
-                sb.append("\n[${k.uppercase()}] (%.1f МБ)".format(sum))
-                for (i in 0 until arr.length()) {
-                  val o = arr.optJSONObject(i) ?: continue
-                  sb.append("\n• ${o.optString("name")} — %.1f МБ".format(o.optDouble("mb", 0.0)))
-                }
-              }
+          if (cats != null) listOf("llm", "sd", "lora", "tts").forEach { k ->
+            val arr = cats.optJSONArray(k) ?: return@forEach
+            for (i in 0 until arr.length()) {
+              val o = arr.optJSONObject(i) ?: continue
+              rows.add(Triple(k, o.optString("name"), o.optDouble("mb", 0.0)))
             }
           }
-          sb.toString()
+          "ДИСК %.2f/%.2f ГБ · ОЗУ %.2f ГБ · МОДЕЛИ %.2f ГБ".format(
+            st.optDouble("df", 0.0), st.optDouble("dt", 0.0),
+            st.optDouble("rf", 0.0), st.optDouble("mg", 0.0)
+          )
         } else ""
         withContext(Dispatchers.Main) {
-          d.files = ls
-          if (tx.isNotEmpty()) stor = tx
+          d.files = ls; sysRows = rows
+          if (head.isNotEmpty()) storHead = head
         }
       }
     }
-    if (stor.isNotEmpty()) {
-      Text(stor, color = Color(0xFFC4E86B),
-        fontFamily = Mono, fontSize = 9.sp)
-    }
-    LaunchedEffect("05" in d.folded) {
-      if ("05" !in d.folded) ld()
-    }
-    DeckKey(
-      "ОБНОВИТЬ ФАЙЛЫ (DOWNLOADS/AI-OUT)",
-      Modifier.fillMaxWidth(), DkAmb, DkAmb
-    ) {
-      ld()
-    }
-    DeckKey(
-      "ЧИСТКА ПРЕВЬЮ",
-      Modifier.fillMaxWidth(), DkAmb, DkAmb
-    ) {
-      d.sc.launch(Dispatchers.IO) {
-        val j = JSONObject()
-        NativeApi.post("/api/files/cleanup", j, 4000)
-      }
-    }
-    Row(
-      Modifier.fillMaxWidth(),
-      Arrangement.spacedBy(4.dp)
-    ) {
-      listOf(
-        "all" to "ВСЕ", "stl" to "STL",
-        "png" to "PNG", "wav" to "WAV"
-      ).forEach { (x, lbl) ->
-        val bd = if (d.fExt == x) DkAmb else DkAmbDim
-        DeckKey(lbl, Modifier.weight(1f), bd) {
-          d.fExt = x; ld()
-        }
-      }
-    }
-    val stlCtx = androidx.compose.ui.platform.LocalContext.current
-    val stls = d.files.filter { it.endsWith(".stl", true) }
-    if (stls.isNotEmpty() && (d.fExt == "all" || d.fExt == "stl")) {
-      stls.take(12).forEach { sfn ->
-        Column(
-          Modifier.fillMaxWidth()
-            .border(1.dp, DkBrd)
-            .padding(6.dp),
-          verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-          Text(sfn, color = Color(0xFFC4E86B), fontFamily = Mono, fontSize = 9.sp)
-          Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
-            DeckKey("3D", Modifier.weight(1f), DkCyn, DkCyn) {
-              d.bobOut = "FILE: $sfn"
-              if ("03" in d.folded) d.tog("03")
-              d.st = "3D: $sfn"
-            }
-            DeckKey("СКАЧАТЬ", Modifier.weight(1f), DkBrd) {
-              runCatching {
-                val enc = URLEncoder.encode(sfn, "UTF-8")
-                val u = Uri.parse("http://" + "127.0.0.1:8090" + "/files/$enc?dl=1")
-                stlCtx.startActivity(Intent(Intent.ACTION_VIEW, u))
-              }
-            }
-            DeckKey("↗", border = DkAmbDim, textCol = DkAmb) {
-          val enc = URLEncoder.encode(sfn, "UTF-8")
-          val sh = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "${NativeApi.BASE}/files/$enc")
-          }
-          d.ctx.startActivity(Intent.createChooser(sh, sfn))
-        }
-        DeckKey("УДАЛИТЬ", Modifier.weight(1f), Color(0xFF9E3A2A), Color(0xFFE05A47)) {
-              d.sc.launch(Dispatchers.IO) {
-                val enc = URLEncoder.encode(sfn, "UTF-8")
-                NativeApi.post("/api/sys/rm?cat=ai-out&name=$enc", JSONObject(), 4000)
-                ld()
-              }
-            }
-          }
-        }
-      }
-    }
-    d.files.filter {
-      d.fExt == "all" || it.endsWith(".${d.fExt}", true)
-    }.take(25).forEach { fn ->
+    LaunchedEffect("05" in d.folded) { if ("05" !in d.folded) ld() }
+    if (storHead.isNotEmpty()) Text(storHead, color = Color(0xFFC4E86B), fontFamily = Mono, fontSize = 9.sp)
+    sysRows.forEach { (cat, mfn, mb) ->
+      val key = "$cat/$mfn"
+      val armed = armDel == key
       Row(
-        Modifier.fillMaxWidth(),
-        Arrangement.SpaceBetween,
-        Alignment.CenterVertically
+        Modifier.fillMaxWidth().background(DkWell).border(1.dp, DkBrd).padding(6.dp, 3.dp),
+        Arrangement.spacedBy(4.dp), Alignment.CenterVertically
       ) {
-        Text(
-          "• $fn", color = DkCyn,
-          fontFamily = Mono, fontSize = 9.sp,
-          modifier = Modifier.weight(1f).clickable {
-            d.pvName = fn
-            val e = URLEncoder.encode(fn, "UTF-8")
-            val u = "${NativeApi.BASE}/files/$e"
-            val lo = fn.lowercase()
-            runCatching { d.mp?.release() }
-            d.mp = null
-            if (lo.endsWith(".png") ||
-              lo.endsWith(".jpg") ||
-              lo.endsWith(".webp")
-            ) {
-              d.sc.launch(Dispatchers.IO) {
-                val bm = runCatching {
-                  URL(u).openStream().use {
-                    BitmapFactory.decodeStream(it)
-                  }
-                }.getOrNull()
-                withContext(Dispatchers.Main) {
-                  d.pvBmp = bm
-                }
-              }
-            } else if (lo.endsWith(".wav") ||
-              lo.endsWith(".mp3") ||
-              lo.endsWith(".ogg")
-            ) {
-              d.pvBmp = null
-              runCatching {
-                val pl = MediaPlayer()
-                pl.setDataSource(u)
-                pl.prepareAsync()
-                pl.setOnPreparedListener { it.start() }
-                d.mp = pl
-              }
+        Text("[${cat.uppercase()}] $mfn (%.0f МБ)".format(mb), color = DkTxt, fontFamily = Mono, fontSize = 8.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        DeckKey("↗", border = DkAmbDim, textCol = DkAmb) { shareFile(cat, mfn) }
+        DeckKey(if (armed) "ДА?" else "УДАЛИТЬ", border = if (armed) DkAmb else Color(0xFF9E3A2A), textCol = if (armed) DkAmb else Color(0xFFE05A47)) {
+          if (!armed) armDel = key else {
+            armDel = ""
+            d.sc.launch(Dispatchers.IO) {
+              NativeApi.post("/api/sys/rm?cat=$cat&name=${URLEncoder.encode(mfn, "UTF-8")}", JSONObject(), 5000)
+              ld()
             }
           }
-        )
-        DeckKey("×", border = DkRed, textCol = DkRed) {
-          d.sc.launch(Dispatchers.IO) {
-            val j = JSONObject().put("name", fn)
-            val en = URLEncoder.encode(fn, "UTF-8")
-            NativeApi.post(
-              "/api/sys/rm?cat=ai-out&name=$en",
-              j, 3000
-            )
+        }
+      }
+    }
+    DeckKey("ОБНОВИТЬ ФАЙЛЫ (DOWNLOADS/AI-OUT)", Modifier.fillMaxWidth(), DkAmb, DkAmb) { ld() }
+    DeckKey("ЧИСТКА ПРЕВЬЮ", Modifier.fillMaxWidth(), DkAmb, DkAmb) {
+      d.sc.launch(Dispatchers.IO) { NativeApi.post("/api/files/cleanup", JSONObject(), 4000); ld() }
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+      listOf("all" to "ВСЕ", "stl" to "3D", "png" to "PNG", "svg" to "SVG", "wav" to "WAV").forEach { (x, lbl) ->
+        DeckKey(lbl, Modifier.weight(1f), if (d.fExt == x) DkAmb else DkAmbDim) { d.fExt = x; ld() }
+      }
+    }
+    d.files.filter { fn ->
+      val lo = fn.lowercase()
+      when (d.fExt) { "all" -> true; "stl" -> ext3d.any { lo.endsWith(it) }; "png" -> isImg(fn); else -> lo.endsWith(".${d.fExt}") }
+    }.take(30).forEach { fn ->
+      val lo = fn.lowercase(); val is3d = ext3d.any { lo.endsWith(it) }; val img = isImg(fn)
+      if (img && !thumbs.containsKey(fn)) LaunchedEffect(fn) {
+        thumbs[fn] = withContext(Dispatchers.IO) {
+          runCatching { URL("${NativeApi.BASE}/files/${URLEncoder.encode(fn, "UTF-8")}").openStream().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 4 }) } }.getOrNull()
+        }
+      }
+      Column(Modifier.fillMaxWidth().border(1.dp, DkBrd).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+          if (img) thumbs[fn]?.let { Image(it.asImageBitmap(), null, Modifier.size(38.dp).border(1.dp, DkBrd), contentScale = ContentScale.Crop) } ?: Box(Modifier.size(38.dp).background(DkWell).border(1.dp, DkBrd))
+          Text(fn, color = if (is3d) Color(0xFFC4E86B) else DkCyn, fontFamily = Mono, fontSize = 9.sp, maxLines = 1, modifier = Modifier.weight(1f).clickable {
+            d.pvName = fn; val u = "${NativeApi.BASE}/files/${URLEncoder.encode(fn, "UTF-8")}"
+            runCatching { d.mp?.release() }; d.mp = null
+            if (img) d.sc.launch(Dispatchers.IO) { val bm = runCatching { URL(u).openStream().use { BitmapFactory.decodeStream(it) } }.getOrNull(); withContext(Dispatchers.Main) { d.pvBmp = bm } }
+            else if (lo.endsWith(".wav") || lo.endsWith(".mp3")) d.mp = MediaPlayer().apply { setDataSource(u); prepare(); start() }
+          })
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+          if (is3d) DeckKey("3D", Modifier.weight(1f), DkCyn, DkCyn) { d.bobOut = "FILE: $fn"; if ("03" in d.folded) d.tog("03"); d.st = "3D: $fn" }
+          DeckKey("СКАЧАТЬ", Modifier.weight(1f), DkBrd) { runCatching { d.ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${NativeApi.BASE}/files/${URLEncoder.encode(fn, "UTF-8")}?dl=1"))) } }
+          DeckKey("↗", Modifier.weight(0.6f), DkAmbDim, DkAmb) { shareFile("ai-out", fn) }
+          DeckKey("УДАЛИТЬ", Modifier.weight(1f), Color(0xFF9E3A2A), Color(0xFFE05A47)) {
+            d.sc.launch(Dispatchers.IO) { NativeApi.post("/api/sys/rm?cat=ai-out&name=${URLEncoder.encode(fn, "UTF-8")}", JSONObject(), 4000); ld() }
           }
-          d.files = d.files - fn
         }
       }
     }
-    val bm = d.pvBmp
-    if (bm != null) {
-      Text(d.pvName, color = DkCyn, fontSize = 8.sp)
-      Image(
-        bm.asImageBitmap(), null,
-        Modifier.fillMaxWidth().height(180.dp),
-        contentScale = ContentScale.Fit
-      )
-      DeckKey("АВАТАР", Modifier.fillMaxWidth(),
-        DkCyn, DkCyn) {
+    d.pvBmp?.let {
+      Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(180.dp).border(1.dp, DkAmbDim), contentScale = ContentScale.Fit)
+      DeckKey("В РЕФ SD", Modifier.fillMaxWidth(), DkAmbDim, DkAmb) {
         d.sc.launch(Dispatchers.IO) {
           val j = JSONObject().put("name", d.pvName)
-          NativeApi.post("/api/avatar/set", j, 4000)
-          d.loadAvatar()
+          NativeApi.post("/api/sd/set_ref", j, 5000)
         }
-      }
-      DeckKey("В РЕФ (04)", Modifier.fillMaxWidth(),
-        DkAmbDim, DkAmb) {
-        d.sc.launch(Dispatchers.IO) {
-          val j = JSONObject().put("name", d.pvName)
-          NativeApi.post("/api/sd/set_ref", j, 4000)
-        }
-      }
-    }
-    if (d.mp != null) {
-      DeckKey("СТОП: ${d.pvName}",
-        Modifier.fillMaxWidth(), DkRed) {
-        runCatching { d.mp?.stop(); d.mp?.release() }
-        d.mp = null
       }
     }
   }
@@ -329,7 +227,7 @@ fun Section06(d: DeckState) {
 @Composable
 fun Section07(d: DeckState) {
   DeckSection(
-    "// 07 // MODEL-HUB", "HF SEARCH",
+    "// 07 · MODEL-HUB", "HF SEARCH",
     "07" in d.folded, { d.tog("07") }, DkCyn
   ) {
     var dlSt by remember { mutableStateOf("") }
@@ -456,7 +354,7 @@ fun Section07(d: DeckState) {
 @Composable
 fun Section08(d: DeckState) {
   DeckSection(
-    "[08 // WEB-DECK] · READER", if ("08" in d.folded) "[+]" else "[-]",
+    "// 08 · WEB-DECK", "READER",
     "08" in d.folded, { d.tog("08") }, DkCyn
   ) {
     var pageTitle by remember { mutableStateOf("") }
@@ -588,7 +486,7 @@ fun Section08(d: DeckState) {
 @Composable
 fun Section09(d: DeckState) {
   DeckSection(
-    "[09 // TERMUX-SH] · CODEX SHELL", if ("09" in d.folded) "[+]" else "[-]",
+    "// 09 · TERMUX-SH", "CODEX SHELL",
     "09" in d.folded, { d.tog("09") }, DkCyn
   ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current

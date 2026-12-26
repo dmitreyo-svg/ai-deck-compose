@@ -113,7 +113,6 @@ fun StlViewer3d(fileName: String, onStatus: (String) -> Unit = {}) {
           val bc = if (mode == "pla") fils[fil].second else Color(0xFF2A9D8F)
           val pth = Path()
           for (i in ord) {
-            if ((mode == "ref" || mode == "pla") && sh[i] < 0.305f) continue
             pth.reset(); pth.moveTo(px[i * 3], py[i * 3]); pth.lineTo(px[i * 3 + 1], py[i * 3 + 1]); pth.lineTo(px[i * 3 + 2], py[i * 3 + 2]); pth.close()
             if (mode == "wire") drawPath(pth, DkCyn.copy(0.8f), style = Stroke(0.9f)) else {
               drawPath(pth, Color(bc.red * sh[i], bc.green * sh[i], bc.blue * sh[i], if (mode == "xray") 0.24f else 1f))
