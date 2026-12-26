@@ -15,6 +15,7 @@ need = {
   "Stroke(": "androidx.compose.ui.graphics.drawscope.",
   "Color(": "androidx.compose.ui.graphics.",
   "SpanStyle(": "androidx.compose.ui.text.",
+  "drawWithContent": "androidx.compose.ui.draw.",
 }
 errs = []
 

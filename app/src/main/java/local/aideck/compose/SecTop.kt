@@ -1,4 +1,5 @@
 package local.aideck.compose
+import androidx.compose.ui.draw.drawWithContent
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -137,7 +138,16 @@ fun SecTop(d: DeckState) {
     Box(
       Modifier.size(116.dp, 132.dp)
         .clip(avSh).background(DkWell)
-        .border(1.dp, DkCyn, avSh)
+        .border(1.5.dp, DkCyn, avSh)
+        .drawWithContent {
+          drawContent()
+          val bh = 6.dp.toPx()
+          drawRect(
+            DkCyn,
+            Offset(0f, size.height - bh),
+            Size(size.width, bh)
+          )
+        }
         .drawBehind {
           drawLine(
             DkCyn, Offset(0f, size.height - 3f),
@@ -227,11 +237,7 @@ fun SecTop(d: DeckState) {
         onUp = { c ->
           d.vDown = false
           if (c) {
-            d.voice.cancel()
             d.st = "ГОТОВ"
-          } else {
-            d.st = "РАСПОЗНАЮ"
-            d.voice.stop()
           }
         }
       )

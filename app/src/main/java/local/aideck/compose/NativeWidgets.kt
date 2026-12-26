@@ -58,16 +58,18 @@ fun octShape(c: Float = 8f) =
   }
 
 fun boxShape(c: Float = 34f) = GenericShape { s, _ ->
+  val k = c * android.content.res.Resources.getSystem().displayMetrics.density
   moveTo(0f, 0f)
   lineTo(s.width, 0f)
   lineTo(s.width, s.height)
-  lineTo(c, s.height)
-  lineTo(0f, s.height - c)
+  lineTo(k, s.height)
+  lineTo(0f, s.height - k)
   close()
 }
 fun tagShape(c: Float = 10f) = GenericShape { s, _ ->
-  moveTo(0f, 0f); lineTo(s.width - c, 0f)
-  lineTo(s.width, c); lineTo(s.width, s.height)
+  val k = c * android.content.res.Resources.getSystem().displayMetrics.density
+  moveTo(0f, 0f); lineTo(s.width - k, 0f)
+  lineTo(s.width, k); lineTo(s.width, s.height)
   lineTo(0f, s.height); close()
 }
 @Composable
@@ -125,7 +127,7 @@ fun DeckSection(
       )
       append("//")
       pop()
-      append(head.removePrefix("//"))
+      append(head.removePrefix("//").replaceFirst(" // ", " · "))
     }
   } else {
     androidx.compose.ui.text.AnnotatedString(head)

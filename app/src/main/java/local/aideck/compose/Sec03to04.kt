@@ -195,6 +195,52 @@ fun Section04(d: DeckState) {
         NativeApi.post(u, JSONObject(), 4000)
       }
     }
+    val refCtx = androidx.compose.ui.platform.LocalContext.current
+    val pickRef = androidx.activity.compose.rememberLauncherForActivityResult(
+      androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+      if (uri != null) d.sc.launch(Dispatchers.IO) {
+        val raw = runCatching {
+          refCtx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull()
+        if (raw != null && raw.isNotEmpty() && raw.size <= 15 * 1024 * 1024) {
+          val b64 = android.util.Base64.encodeToString(
+            raw, android.util.Base64.NO_WRAP
+          )
+          val j = JSONObject().put("data", b64)
+          val res = NativeApi.post("/api/sd/upload", j, 15000)
+          d.st = if (res != null) "РЕФ ЗАГРУЖЕН" else "ОШИБКА РЕФА"
+        } else {
+          d.st = "ПЛОХОЙ РАЗМЕР РЕФА"
+        }
+      }
+    }
+    DeckKey("ЗАГРУЗИТЬ РЕФ", Modifier.fillMaxWidth(), DkAmbDim, DkAmb) {
+      pickRef.launch("image/*")
+    }
+    val pickLora = androidx.activity.compose.rememberLauncherForActivityResult(
+      androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+      if (uri != null) d.sc.launch(Dispatchers.IO) {
+        val raw = runCatching {
+          refCtx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull()
+        val rawName = uri.lastPathSegment?.substringAfterLast("/")
+          ?.ifBlank { "custom.safetensors" } ?: "custom.safetensors"
+        val fn = if (rawName.endsWith(".safetensors")) rawName else "$rawName.safetensors"
+        if (raw != null && raw.isNotEmpty()) {
+          val qn = java.net.URLEncoder.encode(fn, "UTF-8")
+          val b64 = android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP)
+          val res = NativeApi.post("/api/sd/loras/upload?name=$qn", JSONObject().put("data", b64), 30000)
+          d.st = if (res != null) "LORA ЗАГРУЖЕНА" else "ОШИБКА LORA"
+        } else {
+          d.st = "ПУСТОЙ ФАЙЛ LORA"
+        }
+      }
+    }
+    DeckKey("ЗАГРУЗИТЬ LORA", Modifier.fillMaxWidth(), DkAmbDim, DkAmb) {
+      pickLora.launch("*/*")
+    }
     LaunchedEffect(Unit) {
       val r = withContext(Dispatchers.IO) {
         NativeApi.get("/api/sd/loras", 4000)
