@@ -28,6 +28,8 @@ fun SlicerWindow(onClose: () -> Unit) {
   var adapt by remember { mutableStateOf(prefs.getBoolean("adapt", false)) }
   var playing by remember { mutableStateOf(false) }
   var stlList by remember { mutableStateOf<List<String>>(emptyList()) }
+  var bedSx by remember { mutableFloatStateOf(42f) }
+  var bedSy by remember { mutableFloatStateOf(34f) }
   var walls by remember { mutableIntStateOf(prefs.getInt("walls", 2)) }
   var inf by remember { mutableIntStateOf(prefs.getInt("inf", 20)) }
   var pat by remember { mutableStateOf(prefs.getString("pat", "grid") ?: "grid") }
@@ -47,6 +49,20 @@ fun SlicerWindow(onClose: () -> Unit) {
   var segs by remember { mutableStateOf<List<FloatArray>>(emptyList()) }
   var kinds by remember { mutableStateOf<List<String>>(emptyList()) }
   var info by remember { mutableStateOf("ВЫБЕРИ ДЕТАЛЬ И НАЖМИ НАРЕЗАТЬ") }
+  LaunchedEffect(SlicerNav.file) {
+    if (SlicerNav.file.isNotBlank()) {
+      val dims = withContext(Dispatchers.IO) {
+        runCatching {
+          val enc = URLEncoder.encode(SlicerNav.file, "UTF-8")
+          val u = java.net.URL("${NativeApi.BASE}/files/$enc")
+          val c = (u.openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 4000; readTimeout = 10000 }
+          val m = c.inputStream.use { parseStlBytes(it.readBytes()) }.also { c.disconnect() }
+          m?.let { it.sx to it.sy }
+        }.getOrNull()
+      }
+      if (dims != null) { bedSx = dims.first.coerceAtLeast(1f); bedSy = dims.second.coerceAtLeast(1f) }
+    }
+  }
   LaunchedEffect(Unit) {
     stlList = withContext(Dispatchers.IO) {
       val a = NativeApi.get("/api/files", 5000)?.optJSONArray("files")
@@ -122,7 +138,8 @@ fun SlicerWindow(onClose: () -> Unit) {
     verticalArrangement = Arrangement.spacedBy(6.dp)
   ) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-      DeckKey("ДЕКА", Modifier.weight(1f), DkBrd, DkTxt) { onClose() }
+      DeckKey("ДЕКА", Modifier.weight(0.7f), DkBrd, DkTxt) { onClose() }
+      DeckKey("ВЕБ", Modifier.weight(0.6f), DkCyn, DkCyn) { SlicerNav.open = false; WebNav.open = true }
       DeckKey("STL: ${SlicerNav.file.ifEmpty { "ВЫБРАТЬ" }.take(12)}", Modifier.weight(1.6f), DkAmb, DkAmb) {
         if (stlList.isNotEmpty()) {
           val i = (stlList.indexOf(SlicerNav.file) + 1) % stlList.size
@@ -147,6 +164,27 @@ fun SlicerWindow(onClose: () -> Unit) {
             val c = if (g == 9) DkAmb.copy(0.35f) else DkBrd.copy(0.45f)
             drawLine(c, Offset(ox + g * 10f * k, oy), Offset(ox + g * 10f * k, oy + side), 1f)
             drawLine(c, Offset(ox, oy + g * 10f * k), Offset(ox + side, oy + g * 10f * k), 1f)
+          }
+          if (tab == "bed" && segs.isEmpty() && SlicerNav.file.isNotEmpty()) {
+            val rad = Math.toRadians(rotDeg.toDouble())
+            val ca = kotlin.math.abs(kotlin.math.cos(rad)).toFloat()
+            val sa = kotlin.math.abs(kotlin.math.sin(rad)).toFloat()
+            val scF = scalePct / 100f
+            val bw = (bedSx * ca + bedSy * sa) * scF * k
+            val bh = (bedSx * sa + bedSy * ca) * scF * k
+            val cxB = ox + side * 0.5f
+            val cyB = oy + side * 0.5f
+            drawRect(
+              DkCyn.copy(0.20f),
+              Offset(cxB - bw * 0.5f, cyB - bh * 0.5f),
+              androidx.compose.ui.geometry.Size(bw, bh)
+            )
+            drawRect(
+              DkCyn,
+              Offset(cxB - bw * 0.5f, cyB - bh * 0.5f),
+              androidx.compose.ui.geometry.Size(bw, bh),
+              style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f)
+            )
           }
           segs.forEachIndexed { idx, sg ->
             val col = when (kinds.getOrNull(idx)) { "O" -> Color(0xFFF87171); "I" -> DkAmb; "W" -> DkCyn; else -> DkMut.copy(0.3f) }

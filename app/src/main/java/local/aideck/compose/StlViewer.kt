@@ -15,8 +15,8 @@ import java.nio.*
 import kotlin.math.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
-private class StlMesh(val tris: FloatArray, val radius: Float, val sx: Float, val sy: Float, val sz: Float)
-private fun parseStlBytes(b: ByteArray): StlMesh? {
+class StlMesh(val tris: FloatArray, val radius: Float, val sx: Float, val sy: Float, val sz: Float)
+fun parseStlBytes(b: ByteArray): StlMesh? {
   if (b.size < 15) return null
   val raw = ArrayList<Float>()
   val bin = b.size >= 84 && 84L + ByteBuffer.wrap(b, 80, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() * 50L == b.size.toLong()

@@ -82,7 +82,8 @@ fun WebWindow(d: DeckState, onClose: () -> Unit) {
     verticalArrangement = Arrangement.spacedBy(6.dp)
   ) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
-      DeckKey("ДЕКА", Modifier.weight(0.8f), DkBrd, DkTxt) { onClose() }
+      DeckKey("ДЕКА", Modifier.weight(0.75f), DkBrd, DkTxt) { onClose() }
+      DeckKey("СЛ.", Modifier.weight(0.55f), DkCyn, DkCyn) { WebNav.open = false; SlicerNav.open = true }
       DeckKey("←") { back.lastOrNull()?.let { back = back.dropLast(1); loadPage(it, false) } }
       DeckKey("↻") { loadPage(WebNav.url, false) }
       DeckKey("БРАУЗЕР ↗", Modifier.weight(1f), DkAmb, DkAmb) {

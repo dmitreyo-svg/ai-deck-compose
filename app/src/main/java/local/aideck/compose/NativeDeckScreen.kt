@@ -1,4 +1,5 @@
 package local.aideck.compose
+import androidx.compose.animation.*
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -17,7 +18,7 @@ private fun androidx.compose.ui.Modifier.dotGrid(): androidx.compose.ui.Modifier
   this.then(drawBehind {
     val step = 14.dp.toPx()
     val rad = 1.dp.toPx()
-    val col = androidx.compose.ui.graphics.Color(0x33D99A26)
+    val col = androidx.compose.ui.graphics.Color(0x44D99A26)
     var y = step * 0.5f
     while (y < size.height) {
       var x = step * 0.5f
@@ -147,8 +148,26 @@ fun NativeDeckScreen() {
     }
     else -> 0.008f
   }
-  if (WebNav.open) { WebWindow(d) { WebNav.open = false }; return }
-  if (SlicerNav.open) { SlicerWindow { SlicerNav.open = false }; return }
+  val curView = androidx.compose.ui.platform.LocalView.current
+  SideEffect {
+    (curView.context as? android.app.Activity)?.window?.let { win ->
+      androidx.core.view.WindowCompat.getInsetsController(win, curView).isAppearanceLightStatusBars = false
+    }
+  }
+  val winIdx = if (WebNav.open) 2 else if (SlicerNav.open) 1 else 0
+  if (winIdx > 0) {
+    AnimatedContent(
+      targetState = winIdx,
+      transitionSpec = {
+        val dir = if (targetState > initialState) 1 else -1
+        (slideInHorizontally { it * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it * dir } + fadeOut())
+      }
+    ) { w ->
+      if (w == 2) WebWindow(d) { WebNav.open = false }
+      else SlicerWindow { SlicerNav.open = false }
+    }
+    return
+  }
   Box(Modifier.fillMaxSize().dotGrid().background(Color.Black)) {
   Column(
     Modifier.fillMaxSize()
@@ -170,7 +189,7 @@ fun NativeDeckScreen() {
       .background(DkBg)
       .navigationBarsPadding()
       .imePadding()
-      .verticalScroll(rememberScrollState())
+      .dotGrid().verticalScroll(rememberScrollState())
       .padding(8.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp)
   ) {

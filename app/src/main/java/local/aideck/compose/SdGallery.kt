@@ -69,6 +69,17 @@ private fun RemoteImgTile(fileName: String) {
 
 @Composable
 fun SdGalleryBlock(d: DeckState) {
+  val fPrefs = LocalContext.current.getSharedPreferences("sd_folders", 0)
+  var selFolder by remember { mutableStateOf("all") }
+  var customFolders by remember { mutableStateOf((fPrefs.getString("list", "") ?: "").split("|").filter { it.isNotBlank() }) }
+  val fCounts = remember { mapOf("all" to 0, "avatar" to 0, "chat" to 0, "ref" to 0) }
+  SdFoldersGrid(fCounts, customFolders, selFolder, { selFolder = it }) { nm ->
+    val nx = (customFolders + nm).distinct()
+    customFolders = nx
+    fPrefs.edit().putString("list", nx.joinToString("|")).apply()
+    selFolder = "c:$nm"
+  }
+
   SdQueueBanner()
 
   val ctx = LocalContext.current
@@ -200,7 +211,8 @@ fun SdGalleryBlock(d: DeckState) {
   filtered.take(16).chunked(2).forEach { pair ->
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
       pair.forEach { fn ->
-        Column(
+        var selFolder by remember { mutableStateOf("all") }
+  Column(
           Modifier
             .weight(1f)
             .border(1.dp, DkBrd)

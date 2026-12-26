@@ -69,9 +69,9 @@ fun DeckTabIcon(id: String, accent: Color = DkCyn) {
         drawLine(dim, Offset(w * 0.28f, h * 0.58f), Offset(w * 0.72f, h * 0.58f), 1.2.dp.toPx()); node(0.72f, 0.58f, dim)
       }
       "06" -> {
-        listOf(0.16f to 0.24f, 0.33f to 0.56f, 0.50f to 0.74f, 0.67f to 0.48f, 0.84f to 0.28f).forEachIndexed { idx, (x, bh) ->
-          val col = if (idx == 2) dim else accent
-          drawLine(col, Offset(w * x, h * (0.5f - bh * 0.5f)), Offset(w * x, h * (0.5f + bh * 0.5f)), 2.dp.toPx(), StrokeCap.Round)
+        listOf(0.26f to 0.36f, 0.50f to 0.68f, 0.74f to 0.44f).forEachIndexed { idx, (y, kx) ->
+          drawLine(accent.copy(0.65f), Offset(w * 0.14f, h * y), Offset(w * 0.86f, h * y), 1.3.dp.toPx(), StrokeCap.Round)
+          node(kx, y, if (idx == 1) dim else accent)
         }
       }
       "07" -> {
