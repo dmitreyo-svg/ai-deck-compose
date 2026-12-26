@@ -1,4 +1,5 @@
 package local.aideck.compose
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -13,7 +14,7 @@ import kotlinx.coroutines.*
 
 
 private fun androidx.compose.ui.Modifier.dotGrid(): androidx.compose.ui.Modifier =
-  this.then(androidx.compose.ui.draw.drawBehind {
+  this.then(drawBehind {
     val step = 14.dp.toPx()
     val rad = 1.dp.toPx()
     val col = androidx.compose.ui.graphics.Color(0x33D99A26)

@@ -54,6 +54,8 @@ fun StlViewer3d(fileName: String, onStatus: (String) -> Unit = {}) {
   var zoom by remember { mutableFloatStateOf(1f) }
   var mode by remember { mutableStateOf("ref") }
   var fil by remember { mutableIntStateOf(0) }
+  var layerH by remember { mutableFloatStateOf(0.2f) }
+  var infPct by remember { mutableIntStateOf(20) }
   val fils = listOf("СЕРЫЙ" to Color(0xFF9AA4AE), "ЯНТАРЬ" to Color(0xFFD99A26), "БИРЮЗА" to Color(0xFF2FA396), "БЕЛЫЙ" to Color(0xFFE4E7EB))
   LaunchedEffect(fileName) {
     mesh = if (fileName.isBlank()) null else withContext(Dispatchers.IO) {
@@ -134,6 +136,26 @@ fun StlViewer3d(fileName: String, onStatus: (String) -> Unit = {}) {
       DeckKey("СНИЗУ") { yaw = 0f; pitch = -90f }
       DeckKey("FRONT") { yaw = 0f; pitch = 0f }
       DeckKey("ISO") { yaw = 38f; pitch = 28f; zoom = 1f }
+      DeckKey("H:$layerH", border = DkBrd) {
+        layerH = if (layerH < 0.15f) 0.2f else if (layerH < 0.25f) 0.28f else 0.12f
+      }
+      DeckKey("INF:$infPct%", border = DkBrd) {
+        infPct = if (infPct == 20) 40 else if (infPct == 40) 100 else 20
+      }
+      DeckKey("СЛАЙС", border = DkCyn, textCol = DkCyn) {
+        onStatus("СЛАЙСИНГ...")
+        sc.launch(Dispatchers.IO) {
+          val j = JSONObject().put("file", fileName).put("layer", layerH.toDouble()).put("infill", infPct)
+          val r = NativeApi.post("/api/slicer/run", j, 30000)
+          val fn = r?.optString("file").orEmpty()
+          val ly = r?.optInt("layers") ?: 0
+          val mn = r?.optInt("est_min") ?: 0
+          val er = r?.optString("error").orEmpty()
+          withContext(Dispatchers.Main) {
+            onStatus(if (fn.isNotEmpty()) "GCODE: $ly сл. · ~${mn}м" else "SLICE ERR: ${er.take(16)}")
+          }
+        }
+      }
       DeckKey("НА ПРИНТЕР", border = DkAmb, textCol = DkAmb) {
         onStatus("ОТПРАВКА...")
         sc.launch(Dispatchers.IO) {
