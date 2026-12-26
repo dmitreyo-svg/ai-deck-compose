@@ -1,4 +1,6 @@
 package local.aideck.compose
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithContent
 import android.Manifest
@@ -120,9 +122,10 @@ fun SecTop(d: DeckState) {
       }
     )
     DeckKey(
-      "ПОВТОР TTS", Modifier.weight(1f).height(32.dp),
+      "ПОВТОР TTS", Modifier.weight(0.45f).height(32.dp),
       border = DkAmbDim, textCol = DkAmb
     ) { d.speak(d.reply) }
+    BgTaskSlot(Modifier.weight(0.55f).height(32.dp))
   }
   Row(
     Modifier.fillMaxWidth()
@@ -350,3 +353,87 @@ fun SecTop(d: DeckState) {
     }
   }
 }
+
+@Composable
+private fun BgTaskSlot(mod: Modifier) {
+  var label by remember { mutableStateOf("SD / 3D · IDLE") }
+  var col by remember { mutableStateOf(DkAmbDim) }
+  var frac by remember { mutableStateOf(0f) }
+
+  LaunchedEffect(Unit) {
+    var tick = 0
+    while (true) {
+      val st = withContext(Dispatchers.IO) {
+        NativeApi.get("/api/status", 2000)
+      }
+      val q = st?.optJSONObject("q")
+      val cur = q?.optJSONObject("cur")
+      val pend = q?.optJSONArray("pending")?.length() ?: 0
+      val bp = st?.optJSONObject("bprog")
+
+      val sdActive = cur != null
+      val b3dActive = bp != null
+      val show3d = b3dActive && (!sdActive || (tick / 2) % 2 == 1)
+
+      when {
+        show3d && bp != null -> {
+          val sec = bp.optDouble("sec", 0.0).toInt()
+          val est = bp.optDouble("est", 20.0).toInt().coerceAtLeast(1)
+          val extra = if (sdActive) " · +SD" else ""
+          label = "3D $sec/${est}с$extra"
+          col = DkCyn
+          frac = (sec.toFloat() / est.toFloat()).coerceIn(0.06f, 0.97f)
+        }
+        sdActive && cur != null -> {
+          val sec = cur.optInt("sec", 0)
+          val est = cur.optInt("est", 45).coerceAtLeast(1)
+          val tail = when {
+            pend > 0 -> " · +$pend"
+            b3dActive -> " · +3D"
+            else -> ""
+          }
+          label = "SD $sec/${est}с$tail"
+          col = DkAmb
+          frac = (sec.toFloat() / est.toFloat()).coerceIn(0.06f, 0.97f)
+        }
+        pend > 0 -> {
+          label = "SD ОЧЕРЕДЬ: $pend"
+          col = DkAmb
+          frac = 0.08f
+        }
+        else -> {
+          label = "SD / 3D · IDLE"
+          col = DkAmbDim
+          frac = 0f
+        }
+      }
+      tick++
+      kotlinx.coroutines.delay(if (sdActive || b3dActive || pend > 0) 1200L else 2500L)
+    }
+  }
+
+  Box(
+    mod
+      .background(DkPan, cutShape(8f))
+      .border(1.dp, col, cutShape(8f))
+      .drawBehind {
+        if (frac > 0f) {
+          val h = 2.5.dp.toPx()
+          drawRect(
+            color = col,
+            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h),
+            size = Size(size.width * frac, h)
+          )
+        }
+      },
+    contentAlignment = Alignment.Center
+  ) {
+    Text(
+      label,
+      color = if (frac > 0f) col else DkTxt,
+      fontSize = 10.sp,
+      maxLines = 1
+    )
+  }
+}
+

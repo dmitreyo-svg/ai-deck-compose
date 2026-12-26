@@ -86,7 +86,7 @@ class DeckState(
       .replace(Regex("<think>[^\\n]*", RegexOption.IGNORE_CASE), " ")
       .replace(Regex("```.*?```", dot), " ")
       .replace(Regex("`([^`\\n]+)`"), "$1")
-      .replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1")
+      .replace(Regex("\\[([^\\]]+)]\\([^\\x29]+\\)"), "$1")
       .replace(Regex("\\[?DRAW:[^\\]\\n]*\\]?"), " ")
       .replace(Regex("https?://\\S+"), " ")
       .replace(Regex("[*_#>|~]+"), " ")

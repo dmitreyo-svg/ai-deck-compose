@@ -69,6 +69,8 @@ private fun RemoteImgTile(fileName: String) {
 
 @Composable
 fun SdGalleryBlock(d: DeckState) {
+  SdQueueBanner()
+
   val ctx = LocalContext.current
   var open by remember { mutableStateOf(false) }
   var cat by remember { mutableStateOf("all") }
@@ -239,3 +241,114 @@ fun SdGalleryBlock(d: DeckState) {
     }
   }
 }
+
+private data class SdCurJob(
+  val file: String,
+  val stage: String,
+  val sec: Int,
+  val est: Int,
+  val pending: Int,
+  val doneCount: Int
+)
+
+@Composable
+private fun SdQueueBanner(onDoneChange: () -> Unit = {}) {
+  val sc = rememberCoroutineScope()
+  var job by remember { mutableStateOf<SdCurJob?>(null) }
+  var prevFile by remember { mutableStateOf<String?>(null) }
+  var prevDone by remember { mutableStateOf(-1) }
+
+  LaunchedEffect(Unit) {
+    while (true) {
+      val st = withContext(Dispatchers.IO) {
+        NativeApi.get("/api/status", 2500)
+      }
+      val q = st?.optJSONObject("q")
+      val cur = q?.optJSONObject("cur")
+      val pend = q?.optJSONArray("pending")?.length() ?: 0
+      val doneCnt = q?.optJSONArray("done")?.length() ?: 0
+      val parsed = if (cur != null) {
+        SdCurJob(
+          file = cur.optString("file", "render.png"),
+          stage = cur.optString("stage", "Генерация"),
+          sec = cur.optInt("sec", 0),
+          est = cur.optInt("est", 30).coerceAtLeast(1),
+          pending = pend,
+          doneCount = doneCnt
+        )
+      } else null
+
+      if ((prevFile != null && parsed == null) || (prevDone >= 0 && doneCnt != prevDone)) {
+        onDoneChange()
+      }
+      prevFile = parsed?.file
+      prevDone = doneCnt
+      job = parsed
+      kotlinx.coroutines.delay(if (parsed != null || pend > 0) 1200L else 2500L)
+    }
+  }
+
+  val cur = job ?: return
+  val frac = (cur.sec.toFloat() / cur.est.toFloat()).coerceIn(0.04f, 0.97f)
+  val left = cur.est - cur.sec
+  val timeText = if (left >= 0) {
+    "прошло ${cur.sec} с · осталось ~$left с"
+  } else {
+    "прошло ${cur.sec} с · финализация +${-left} с"
+  }
+
+  Column(
+    Modifier
+      .fillMaxWidth()
+      .background(Color(0xFF14181B))
+      .border(1.dp, DkAmb)
+      .padding(8.dp),
+    verticalArrangement = Arrangement.spacedBy(5.dp)
+  ) {
+    Row(
+      Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+      Text(
+        "SD: ${cur.stage.uppercase()}",
+        color = DkAmb,
+        fontSize = 11.sp
+      )
+      Text(
+        if (cur.pending > 0) "В ОЧЕРЕДИ: ${cur.pending}" else "АКТИВНО",
+        color = Color(0xFF38D9C0),
+        fontSize = 10.sp
+      )
+    }
+    Text(
+      "${cur.file} · $timeText",
+      color = DkTxt,
+      fontSize = 10.sp
+    )
+    Box(
+      Modifier
+        .fillMaxWidth()
+        .height(6.dp)
+        .background(Color(0xFF090B0C))
+        .border(1.dp, DkAmbDim)
+    ) {
+      Box(
+        Modifier
+          .fillMaxHeight()
+          .fillMaxWidth(frac)
+          .background(DkAmb)
+      )
+    }
+    DeckKey(
+      "СТОП ЗАДАЧУ",
+      Modifier.fillMaxWidth(),
+      border = DkAmbDim,
+      textCol = DkAmb
+    ) {
+      sc.launch(Dispatchers.IO) {
+        NativeApi.post("/api/job/stop", JSONObject(), 4000)
+      }
+    }
+  }
+}
+
