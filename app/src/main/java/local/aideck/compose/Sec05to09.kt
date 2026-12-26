@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -128,7 +129,15 @@ fun Section05(d: DeckState) {
                 stlCtx.startActivity(Intent(Intent.ACTION_VIEW, u))
               }
             }
-            DeckKey("УДАЛИТЬ", Modifier.weight(1f), Color(0xFF9E3A2A), Color(0xFFE05A47)) {
+            DeckKey("↗", border = DkAmbDim, textCol = DkAmb) {
+          val enc = URLEncoder.encode(fn, "UTF-8")
+          val sh = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "${NativeApi.BASE}/files/$enc")
+          }
+          d.ctx.startActivity(Intent.createChooser(sh, fn))
+        }
+        DeckKey("УДАЛИТЬ", Modifier.weight(1f), Color(0xFF9E3A2A), Color(0xFFE05A47)) {
               d.sc.launch(Dispatchers.IO) {
                 val enc = URLEncoder.encode(sfn, "UTF-8")
                 NativeApi.post("/api/sys/rm?cat=ai-out&name=$enc", JSONObject(), 4000)
@@ -447,33 +456,49 @@ fun Section07(d: DeckState) {
 @Composable
 fun Section08(d: DeckState) {
   DeckSection(
-    "// 08 // WEB-DECK", "LIVE VIEW",
+    "[08 // WEB-DECK] · READER", if ("08" in d.folded) "[+]" else "[-]",
     "08" in d.folded, { d.tog("08") }, DkCyn
   ) {
-    var direct by remember { mutableStateOf(false) }
-    var prog by remember { mutableIntStateOf(0) }
+    var pageTitle by remember { mutableStateOf("") }
+    var pageText by remember { mutableStateOf("") }
+    var pageLinks by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var showLinks by remember { mutableStateOf(false) }
     var webSt by remember { mutableStateOf("ГОТОВО") }
+    var backStack by remember { mutableStateOf<List<String>>(emptyList()) }
 
-    val buildUrl: (String) -> String = { raw ->
+    val openReader: (String, Boolean) -> Unit = { raw, pushBack ->
       val u0 = raw.trim().let {
         if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
       }
-      if (direct || u0.startsWith("http://127.0.0.1")) {
-        u0
-      } else {
-        val th = if (d.styled) "1" else "0"
-        val e = URLEncoder.encode(u0, "UTF-8")
-        "${NativeApi.BASE}/api/proxy?theme=$th&url=$e"
+      if (pushBack && d.webUrl.isNotBlank() && d.webUrl != u0) {
+        backStack = (backStack + d.webUrl).takeLast(12)
       }
-    }
-
-    val ld: (String) -> Unit = { u0 ->
-      val norm = u0.trim().let {
-        if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
-      }
-      d.webUrl = norm
+      d.webUrl = u0
       webSt = "ЗАГРУЗКА..."
-      d.wRef?.loadUrl(buildUrl(norm))
+      d.sc.launch(Dispatchers.IO) {
+        val enc = URLEncoder.encode(u0, "UTF-8")
+        val r = NativeApi.get("/api/reader?url=$enc", 15000)
+        val t = r?.optString("title").orEmpty()
+        val tx = r?.optString("text").orEmpty()
+        val er = r?.optString("error").orEmpty()
+        val arr = r?.optJSONArray("links")
+        val lks = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { i ->
+          val o = arr.optJSONObject(i) ?: return@mapNotNull null
+          val lb = o.optString("text")
+          val hr = o.optString("href")
+          if (lb.isNotEmpty() && hr.isNotEmpty()) lb to hr else null
+        }
+        withContext(Dispatchers.Main) {
+          if (er.isNotEmpty()) {
+            webSt = "ERR: ${er.take(36)}"
+          } else {
+            pageTitle = t
+            pageText = tx.ifEmpty { "Пустая страница" }
+            pageLinks = lks
+            webSt = "ССЫЛОК: ${lks.size}"
+          }
+        }
+      }
     }
 
     Row(
@@ -481,28 +506,20 @@ fun Section08(d: DeckState) {
       Arrangement.spacedBy(4.dp),
       Alignment.CenterVertically
     ) {
-      DeckKey("←") { d.wRef?.goBack() }
-      DeckKey("↻") { d.wRef?.reload() }
-      val modeLbl = when {
-        direct -> "ПРЯМО"
-        d.styled -> "СТИЛЬ"
-        else -> "ПРОКСИ"
-      }
-      DeckKey(modeLbl, border = DkAmb, textCol = DkAmb) {
-        when {
-          !direct && d.styled -> d.styled = false
-          !direct && !d.styled -> direct = true
-          else -> {
-            direct = false
-            d.styled = true
-          }
+      DeckKey("←") {
+        val prev = backStack.lastOrNull()
+        if (prev != null) {
+          backStack = backStack.dropLast(1)
+          openReader(prev, false)
         }
-        ld(d.webUrl)
       }
-      DeckKey("ОТКР.", border = DkCyn, textCol = DkCyn) { ld(d.webUrl) }
+      DeckKey("↻") { openReader(d.webUrl, false) }
+      DeckKey(if (showLinks) "ТЕКСТ" else "ССЫЛКИ", border = DkAmb, textCol = DkAmb) {
+        showLinks = !showLinks
+      }
+      DeckKey("ОТКР.", border = DkCyn, textCol = DkCyn) { openReader(d.webUrl, true) }
       DeckKey("↗") {
-        val u = Uri.parse(d.webUrl)
-        d.ctx.startActivity(Intent(Intent.ACTION_VIEW, u))
+        d.ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.webUrl)))
       }
     }
 
@@ -517,106 +534,61 @@ fun Section08(d: DeckState) {
 
     val hf = "https://huggingface.co"
     Row(
-      Modifier
-        .fillMaxWidth()
-        .horizontalScroll(rememberScrollState()),
+      Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
       horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
       listOf(
-        "GOOGLE" to "https://google.com",
-        "HF SD" to "$hf?pipeline_tag=text-to-image",
-        "HF LORA" to "$hf?search=lora",
-        "HF GGUF" to "$hf?search=gguf",
-        "HUB" to "http://127.0.0.1:8090"
+        "HF SD" to "$hf/models?pipeline_tag=text-to-image",
+        "HF LORA" to "$hf/models?search=lora",
+        "HF GGUF" to "$hf/models?search=gguf",
+        "WIKI" to "https://wikipedia.org"
       ).forEach { (lbl, u) ->
-        DeckKey(lbl) { ld(u) }
+        DeckKey(lbl) { openReader(u, true) }
       }
     }
 
-    Box(
+    Text(
+      if (pageTitle.isNotEmpty()) "$pageTitle · $webSt" else webSt,
+      color = DkAmb, fontFamily = Mono, fontSize = 8.sp, maxLines = 1
+    )
+
+    Column(
       Modifier
         .fillMaxWidth()
-        .height(3.dp)
-        .background(DkWell)
+        .heightIn(min = 120.dp, max = 300.dp)
+        .background(Color(0xFF0E1114))
+        .border(1.dp, DkBrd)
+        .verticalScroll(rememberScrollState())
+        .padding(8.dp),
+      verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-      if (prog in 1..99) {
-        Box(
-          Modifier
-            .fillMaxHeight()
-            .fillMaxWidth(prog / 100f)
-            .background(DkCyn)
+      if (showLinks) {
+        pageLinks.forEach { (lb, hr) ->
+          Text(
+            "› $lb",
+            color = DkCyn,
+            fontFamily = Mono,
+            fontSize = 9.sp,
+            maxLines = 2,
+            modifier = Modifier.fillMaxWidth().clickable { openReader(hr, true) }
+          )
+        }
+      } else {
+        Text(
+          pageText.ifEmpty { "Нажми ОТКР. или выбери закладку сверху" },
+          color = DkTxt,
+          fontFamily = Mono,
+          fontSize = 9.sp
         )
       }
     }
-
-    Text(webSt, color = DkMut, fontFamily = Mono, fontSize = 8.sp, maxLines = 1)
-
-    AndroidView(
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(320.dp),
-      factory = { c ->
-        WebView(c).apply {
-          setBackgroundColor(0xFF14181C.toInt())
-          settings.javaScriptEnabled = true
-          settings.domStorageEnabled = true
-          settings.loadsImagesAutomatically = true
-          settings.useWideViewPort = true
-          settings.loadWithOverviewMode = true
-          settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-          webChromeClient = object : android.webkit.WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-              prog = newProgress
-              webSt = if (newProgress in 1..99) "ЗАГРУЗКА $newProgress%" else "ГОТОВО"
-            }
-          }
-          webViewClient = object : WebViewClient() {
-            override fun onReceivedError(
-              view: WebView?,
-              request: android.webkit.WebResourceRequest?,
-              error: android.webkit.WebResourceError?
-            ) {
-              if (request?.isForMainFrame == true) {
-                val desc = error?.description?.toString().orEmpty()
-                if (!direct && d.webUrl.startsWith("http")) {
-                  direct = true
-                  webSt = "ПРОКСИ ERR -> ПРЯМО"
-                  view?.loadUrl(d.webUrl)
-                } else {
-                  webSt = "ERR: $desc"
-                }
-              }
-            }
-
-            override fun onReceivedHttpError(
-              view: WebView?,
-              request: android.webkit.WebResourceRequest?,
-              errorResponse: android.webkit.WebResourceResponse?
-            ) {
-              if (request?.isForMainFrame == true) {
-                val code = errorResponse?.statusCode ?: 0
-                if (code >= 400 && !direct && d.webUrl.startsWith("http")) {
-                  direct = true
-                  webSt = "HTTP $code -> ПРЯМО"
-                  view?.loadUrl(d.webUrl)
-                } else if (code >= 400) {
-                  webSt = "HTTP $code"
-                }
-              }
-            }
-          }
-          loadUrl(buildUrl(d.webUrl))
-          d.wRef = this
-        }
-      }
-    )
   }
 }
 
 @Composable
 fun Section09(d: DeckState) {
   DeckSection(
-    "// 09 // TERMUX-SH", "CODEX SHELL",
+    "[09 // TERMUX-SH] · CODEX SHELL", if ("09" in d.folded) "[+]" else "[-]",
     "09" in d.folded, { d.tog("09") }, DkCyn
   ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current

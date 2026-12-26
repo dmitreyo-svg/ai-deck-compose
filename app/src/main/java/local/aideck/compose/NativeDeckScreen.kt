@@ -92,7 +92,7 @@ fun NativeDeckScreen() {
             ps.add("${kotlin.math.round(sg.optDouble("bt")).toInt()}°C")
           }
           if (sg.has("bp") && !sg.isNull("bp")) {
-            ps.add("${sg.optInt("bp")}%")
+            ps.add("BAT ${sg.optInt("bp")}%")
           }
           withContext(Dispatchers.Main) {
             d.badge = ps.joinToString(" · ")

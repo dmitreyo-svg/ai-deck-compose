@@ -125,7 +125,7 @@ fun SecTop(d: DeckState) {
       "ПОВТОР TTS", Modifier.weight(0.45f).height(32.dp),
       border = DkAmbDim, textCol = DkAmb
     ) { d.speak(d.reply) }
-    BgTaskSlot(Modifier.weight(0.55f).height(32.dp))
+    BgTaskSlot(Modifier.weight(0.55f).height(32.dp).clickable { val sec = if ("3D" in d.st) "03" else "04"; d.folded = d.folded - sec })
   }
   Row(
     Modifier.fillMaxWidth()
@@ -182,10 +182,10 @@ fun SecTop(d: DeckState) {
         d.st = "ГОТОВ"
       },
       onCycleModel = {
-        if (d.llms.isNotEmpty()) {
-          val i = (d.llms.indexOf(d.selLlm) + 1) %
-            d.llms.size
-          val nx = d.llms[i]
+        val pool = (d.llms + listOf("online", "on-cod")).distinct()
+        if (pool.isNotEmpty()) {
+          val i = (pool.indexOf(d.selLlm) + 1) % pool.size
+          val nx = pool[i]
           d.selLlm = nx
           d.sc.launch(Dispatchers.IO) {
             val j = JSONObject()

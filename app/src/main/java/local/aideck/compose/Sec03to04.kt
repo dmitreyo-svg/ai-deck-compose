@@ -219,7 +219,7 @@ fun Section04(d: DeckState) {
     var sz by remember { mutableStateOf("512") }
     var stp by remember { mutableStateOf("6") }
     var cfg by remember { mutableStateOf("1.5") }
-    var dNm by remember { mutableStateOf("img") }
+    var dNm by remember { mutableStateOf("") }
     var l1 by remember { mutableStateOf(false) }
     var w1 by remember { mutableFloatStateOf(0.7f) }
     var l2 by remember { mutableStateOf(true) }
@@ -349,7 +349,7 @@ fun Section04(d: DeckState) {
       "${"%.2f".format(str)}",
       color = DkMut, fontFamily = Mono, fontSize = 9.sp
     )
-    Slider(str, { str = it }, valueRange = 0.1f..1f)
+    Slider(colors = SliderDefaults.colors(thumbColor = DkAmb, activeTrackColor = DkCyn, inactiveTrackColor = DkWell), str, { str = it }, valueRange = 0.1f..1f)
     Row(
       Modifier.fillMaxWidth(),
       Arrangement.spacedBy(4.dp)
@@ -409,7 +409,7 @@ fun Section04(d: DeckState) {
       Checkbox(l1, { l1 = it; saveLoras() })
       Text("add_detail", color = DkTxt,
         fontSize = 9.sp, modifier = Modifier.weight(1f))
-      Slider(w1, { w1 = it }, Modifier.weight(1f),
+      Slider(colors = SliderDefaults.colors(thumbColor = DkAmb, activeTrackColor = DkCyn, inactiveTrackColor = DkWell), w1, { w1 = it }, Modifier.weight(1f),
         onValueChangeFinished = { saveLoras() },
         valueRange = 0f..1.5f)
     }
@@ -420,7 +420,7 @@ fun Section04(d: DeckState) {
       Checkbox(l2, { l2 = it; saveLoras() })
       Text("lcm-lora-sdv1-5", color = DkTxt,
         fontSize = 9.sp, modifier = Modifier.weight(1f))
-      Slider(w2, { w2 = it }, Modifier.weight(1f),
+      Slider(colors = SliderDefaults.colors(thumbColor = DkAmb, activeTrackColor = DkCyn, inactiveTrackColor = DkWell), w2, { w2 = it }, Modifier.weight(1f),
         onValueChangeFinished = { saveLoras() },
         valueRange = 0f..1.5f)
     }
@@ -451,17 +451,17 @@ fun Section04(d: DeckState) {
       Modifier.fillMaxWidth(),
       Arrangement.spacedBy(4.dp)
     ) {
-      OutlinedTextField(sz, { sz = it },
+      OutlinedTextField(sz, { sz = it }, label = { Text("РАЗМЕР", fontSize = 9.sp) },
         Modifier.weight(1f),
       textStyle = deckFieldStyle(),
       colors = deckFieldColors()
     )
-      OutlinedTextField(stp, { stp = it },
+      OutlinedTextField(stp, { stp = it }, label = { Text("ШАГИ", fontSize = 9.sp) },
         Modifier.weight(1f),
       textStyle = deckFieldStyle(),
       colors = deckFieldColors()
     )
-      OutlinedTextField(cfg, { cfg = it },
+      OutlinedTextField(cfg, { cfg = it }, label = { Text("CFG", fontSize = 9.sp) },
         Modifier.weight(1f),
       textStyle = deckFieldStyle(),
       colors = deckFieldColors()

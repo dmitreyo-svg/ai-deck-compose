@@ -270,6 +270,11 @@ fun Section02(d: DeckState) {
     ) {
       DeckKey("ОТПРАВИТЬ", Modifier.weight(1f),
         DkAmb, DkAmb) { d.sendChat(d.prompt) }
+      DeckKey("ВСТАВИТЬ", border = DkCyn, textCol = DkCyn) {
+        val cm = d.ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(d.ctx)?.toString().orEmpty()
+        if (clip.isNotEmpty()) d.prompt = if (d.prompt.isBlank()) clip else "${d.prompt}\n$clip"
+      }
       DeckKey("ОЧИСТИТЬ", Modifier.weight(1f),
         DkAmb, DkAmb) {
         d.prompt = ""
