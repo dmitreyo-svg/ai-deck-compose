@@ -15,7 +15,7 @@ import java.nio.*
 import kotlin.math.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
-private class StlMesh(val tris: FloatArray, val radius: Float)
+private class StlMesh(val tris: FloatArray, val radius: Float, val sx: Float, val sy: Float, val sz: Float)
 private fun parseStlBytes(b: ByteArray): StlMesh? {
   if (b.size < 15) return null
   val raw = ArrayList<Float>()
@@ -43,7 +43,7 @@ private fun parseStlBytes(b: ByteArray): StlMesh? {
     val r = sqrt(out[i * 3].pow(2) + out[i * 3 + 1].pow(2) + out[i * 3 + 2].pow(2))
     if (r > mr) mr = r
   }
-  return StlMesh(out, mr)
+  return StlMesh(out, mr, mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2])
 }
 @Composable
 fun StlViewer3d(fileName: String, onStatus: (String) -> Unit = {}) {
@@ -64,7 +64,7 @@ fun StlViewer3d(fileName: String, onStatus: (String) -> Unit = {}) {
     }
   }
   Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-    Text("Треугольников STL: ${(mesh?.tris?.size ?: 0) / 9}", color = DkCyn, fontFamily = Mono, fontSize = 9.sp)
+    Text(mesh?.let { "STL: ${it.tris.size / 9} тр. · ${it.sx.toInt()}×${it.sy.toInt()}×${it.sz.toInt()} мм" } ?: "STL: 0 тр.", color = DkCyn, fontFamily = Mono, fontSize = 9.sp)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
       listOf("wire" to "КАРКАС", "ref" to "РЕФЕРЕНС", "pla" to "ПЛАСТИК", "xray" to "РЕНТГЕН").forEach { (id, cap) ->
         DeckKey(cap, border = if (mode == id) DkAmb else DkAmbDim, textCol = if (mode == id) DkAmb else DkTxt) { mode = id }
@@ -113,6 +113,7 @@ fun StlViewer3d(fileName: String, onStatus: (String) -> Unit = {}) {
           val bc = if (mode == "pla") fils[fil].second else Color(0xFF2A9D8F)
           val pth = Path()
           for (i in ord) {
+            if ((mode == "ref" || mode == "pla") && sh[i] < 0.305f) continue
             pth.reset(); pth.moveTo(px[i * 3], py[i * 3]); pth.lineTo(px[i * 3 + 1], py[i * 3 + 1]); pth.lineTo(px[i * 3 + 2], py[i * 3 + 2]); pth.close()
             if (mode == "wire") drawPath(pth, DkCyn.copy(0.8f), style = Stroke(0.9f)) else {
               drawPath(pth, Color(bc.red * sh[i], bc.green * sh[i], bc.blue * sh[i], if (mode == "xray") 0.24f else 1f))

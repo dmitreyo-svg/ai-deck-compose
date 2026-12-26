@@ -130,12 +130,12 @@ fun Section05(d: DeckState) {
               }
             }
             DeckKey("↗", border = DkAmbDim, textCol = DkAmb) {
-          val enc = URLEncoder.encode(fn, "UTF-8")
+          val enc = URLEncoder.encode(sfn, "UTF-8")
           val sh = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, "${NativeApi.BASE}/files/$enc")
           }
-          d.ctx.startActivity(Intent.createChooser(sh, fn))
+          d.ctx.startActivity(Intent.createChooser(sh, sfn))
         }
         DeckKey("УДАЛИТЬ", Modifier.weight(1f), Color(0xFF9E3A2A), Color(0xFFE05A47)) {
               d.sc.launch(Dispatchers.IO) {
