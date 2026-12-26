@@ -1,4 +1,5 @@
 package local.aideck.compose
+import android.speech.RecognitionService
 import android.content.Context
 import android.content.Intent
 import android.os.*
@@ -30,7 +31,22 @@ class NativeVoice(
     if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
       onPart("НЕТ STT СЕРВИСА"); onDone(""); return@post
     }
-    val r = SpeechRecognizer.createSpeechRecognizer(ctx)
+    val q = Intent(RecognitionService.SERVICE_INTERFACE)
+    val svcs = ctx.packageManager.queryIntentServices(q, 0)
+    val pick = svcs.firstOrNull {
+      it.serviceInfo.packageName.contains("google")
+    } ?: svcs.firstOrNull()
+    val r = if (pick != null) {
+      SpeechRecognizer.createSpeechRecognizer(
+        ctx,
+        android.content.ComponentName(
+          pick.serviceInfo.packageName,
+          pick.serviceInfo.name
+        )
+      )
+    } else {
+      SpeechRecognizer.createSpeechRecognizer(ctx)
+    }
     sr = r
     r.setRecognitionListener(object : RecognitionListener {
       override fun onReadyForSpeech(p: Bundle?) { onPart("STT READY") }

@@ -1,4 +1,5 @@
 package local.aideck.compose
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithContent
 import android.Manifest
 import android.content.pm.PackageManager
@@ -199,11 +200,28 @@ fun SecTop(d: DeckState) {
           .padding(vertical = 4.dp),
         Alignment.Center
       ) {
-        Text(
-          "■ ${d.st}", color = DkAmb,
-          fontFamily = Mono, fontSize = 9.sp,
-          fontWeight = FontWeight.Bold, maxLines = 1
-        )
+        val ready = d.st == "ГОТОВ"
+        val dotCol = if (ready) Color(0xFFC4E86B) else DkAmb
+        val txtCol = if (ready) DkCyn else DkAmb
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+          Box(
+            Modifier.size(10.dp)
+              .background(
+                if (ready) Color(0x44C4E86B) else Color.Transparent
+              ),
+            Alignment.Center
+          ) {
+            Box(Modifier.size(6.dp).background(dotCol))
+          }
+          Text(
+            d.st, color = txtCol,
+            fontFamily = Mono, fontSize = 9.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1
+          )
+        }
       }
       Spacer(Modifier.height(6.dp))
       val voiceCtx = androidx.compose.ui.platform.LocalContext.current
@@ -220,24 +238,16 @@ fun SecTop(d: DeckState) {
           }
           d.vDown = true
           d.st = "СЛУШАЮ"
-          runCatching {
-          val ri = android.content.Intent(
-            android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH
-          ).putExtra(
-            android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-            android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-          ).putExtra(
-            android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ru-RU"
-          )
-          (voiceCtx as? android.app.Activity)?.startActivityForResult(ri, 72)
-        }.onFailure {
-          d.st = "STT ACTIVITY: ${it.javaClass.simpleName}"
-        }
+          d.voice.start()
         },
         onUp = { c ->
           d.vDown = false
           if (c) {
+            d.voice.cancel()
             d.st = "ГОТОВ"
+          } else {
+            d.st = "РАСПОЗНАЮ"
+            d.voice.stop()
           }
         }
       )

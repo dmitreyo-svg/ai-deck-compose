@@ -16,6 +16,7 @@ need = {
   "Color(": "androidx.compose.ui.graphics.",
   "SpanStyle(": "androidx.compose.ui.text.",
   "drawWithContent": "androidx.compose.ui.draw.",
+  "RecognitionService": "android.speech.",
 }
 errs = []
 

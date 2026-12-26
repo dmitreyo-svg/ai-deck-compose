@@ -23,17 +23,6 @@ fun NativeDeckScreen() {
       onPart = {
         if (it.startsWith("STT ") || it.startsWith("НЕТ ")) {
           d.st = it
-          if (it.startsWith("STT ERR") || it.startsWith("НЕТ STT")) {
-            runCatching {
-              val ri = android.content.Intent(
-                android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH
-              ).putExtra(
-                android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-              ).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-              (ctx as? android.app.Activity)?.startActivityForResult(ri, 72)
-            }
-          }
         } else if (it.isNotEmpty()) {
           d.prompt = it
         }
@@ -118,38 +107,39 @@ fun NativeDeckScreen() {
       crtAnim.animateTo(
         1f,
         tween(
-          560,
-          easing = CubicBezierEasing(0.2f, 0.85f, 0.32f, 1f)
+          620,
+          easing = androidx.compose.animation.core.LinearEasing
         )
       )
-      delay(20)
+      delay(40)
       d.closeApp()
     }
   }
   val sx = when {
-    crt < 0.45f -> 1f + 0.02f * (crt / 0.45f)
-    crt < 0.78f -> 1.02f -
-      1.004f * ((crt - 0.45f) / 0.33f)
-    else -> 0.016f * (1f - (crt - 0.78f) / 0.22f)
-  }.coerceAtLeast(0f)
+    crt < 0.48f -> 1f
+    crt < 0.82f -> (1f - (crt - 0.48f) / 0.34f).coerceAtLeast(0.01f)
+    else -> 0.01f
+  }
   val sy = when {
-    crt < 0.45f -> 1f - 0.991f * (crt / 0.45f)
-    crt < 0.78f -> 0.009f
-    else -> 0.009f * (1f - (crt - 0.78f) / 0.22f)
-  }.coerceAtLeast(0f)
-  val beam = (crt / 0.45f).coerceIn(0f, 1f)
+    crt < 0.48f -> {
+      val k = crt / 0.48f
+      (1f - k * k * 0.992f).coerceAtLeast(0.008f)
+    }
+    else -> 0.008f
+  }
+  Box(Modifier.fillMaxSize().background(Color.Black)) {
   Column(
-    Modifier.fillMaxSize().background(Color.Black)
+    Modifier.fillMaxSize()
       .graphicsLayer(
         scaleX = sx,
         scaleY = sy,
-        alpha = if (crt < 0.78f) 1f
-        else (1f - (crt - 0.78f) / 0.22f).coerceIn(0f, 1f)
+        alpha = if (crt < 0.48f) 1f else 0f
       )
       .drawWithContent {
         drawContent()
-        if (crt > 0.01f) {
-          drawRect(Color.White.copy(alpha = beam * 0.92f))
+        if (crt > 0.15f && crt < 0.48f) {
+          val b = ((crt - 0.15f) / 0.33f).coerceIn(0f, 1f)
+          drawRect(Color.White.copy(alpha = b * 0.85f))
         }
       }
       .background(DkBg)
@@ -172,5 +162,40 @@ fun NativeDeckScreen() {
     Section07(d)
     Section08(d)
     Section09(d)
+  }
+  if (crt >= 0.42f) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+      val cy = size.height * 0.5f
+      val cx = size.width * 0.5f
+      if (crt < 0.82f) {
+        val p = ((crt - 0.42f) / 0.40f).coerceIn(0f, 1f)
+        val hw = size.width * 0.5f * (1f - p * p)
+        drawLine(
+          Color(0x66C8FFF4),
+          androidx.compose.ui.geometry.Offset(cx - hw, cy),
+          androidx.compose.ui.geometry.Offset(cx + hw, cy),
+          strokeWidth = 10.dp.toPx()
+        )
+        drawLine(
+          Color.White,
+          androidx.compose.ui.geometry.Offset(cx - hw, cy),
+          androidx.compose.ui.geometry.Offset(cx + hw, cy),
+          strokeWidth = 2.5.dp.toPx()
+        )
+      } else {
+        val fade = (1f - (crt - 0.82f) / 0.18f).coerceIn(0f, 1f)
+        drawCircle(
+          Color(0x88C8FFF4).copy(alpha = fade * 0.6f),
+          radius = 12.dp.toPx() * (0.4f + 0.6f * fade),
+          center = androidx.compose.ui.geometry.Offset(cx, cy)
+        )
+        drawCircle(
+          Color.White.copy(alpha = fade),
+          radius = 3.5.dp.toPx() * fade,
+          center = androidx.compose.ui.geometry.Offset(cx, cy)
+        )
+      }
+    }
+  }
   }
 }

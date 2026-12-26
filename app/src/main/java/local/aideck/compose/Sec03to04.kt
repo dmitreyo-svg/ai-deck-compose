@@ -45,9 +45,17 @@ fun Section03(d: DeckState) {
           .put("name", nm).put("fmt", fmt)
           .put("code", code).put("render", ren)
           .put("fix", fix)
-        val r = NativeApi.post("/api/bob", j)
+        val r = NativeApi.post("/api/bob", j, 30000)
         val o = r?.optString("out").orEmpty()
-        withContext(Dispatchers.Main) { d.bobOut = o }
+        val nc = r?.optString("code").orEmpty()
+        val nf = r?.optString("file").orEmpty()
+        val er = r?.optString("error").orEmpty()
+        withContext(Dispatchers.Main) {
+          if (nc.isNotEmpty()) d.bobCode = nc
+          val head = if (nf.isNotEmpty()) "FILE: $nf\n" else ""
+          d.bobOut = (head + o.ifEmpty { er }).trim()
+          d.st = if (nf.isNotEmpty()) "STL: $nf" else if (er.isNotEmpty()) "BOB ERR" else "BOB OK"
+        }
       }
     }
     Row(
@@ -55,19 +63,26 @@ fun Section03(d: DeckState) {
       Arrangement.spacedBy(4.dp),
       Alignment.CenterVertically
     ) {
-      OutlinedTextField(d1, { d1 = it },
-        Modifier.weight(1f))
-      OutlinedTextField(d2, { d2 = it },
-        Modifier.weight(1f))
-      OutlinedTextField(d3, { d3 = it },
-        Modifier.weight(1f))
+      OutlinedTextField(d1, { d1 = it }, Modifier.weight(1f),
+        singleLine = true, textStyle = deckFieldStyle(), colors = deckFieldColors())
+      OutlinedTextField(d2, { d2 = it }, Modifier.weight(1f),
+        singleLine = true, textStyle = deckFieldStyle(), colors = deckFieldColors())
+      OutlinedTextField(d3, { d3 = it }, Modifier.weight(1f),
+        singleLine = true, textStyle = deckFieldStyle(), colors = deckFieldColors())
       DeckKey("СОБРАТЬ STL", Modifier.weight(1.3f),
         DkCyn, DkCyn) {
         buildBob("pipe($d1, $d2, $d3)", false)
       }
     }
+    val od = d1.toDoubleOrNull() ?: 0.0
+    val id = d2.toDoubleOrNull() ?: 0.0
+    val hh = d3.toDoubleOrNull() ?: 0.0
+    val cm3 = if (od > id && hh > 0.0) {
+      kotlin.math.PI * ((od * od - id * id) / 4.0) * hh / 1000.0
+    } else 0.0
+    val pla = cm3 * 1.24
     Text(
-      "pipe($d1, $d2, $d3) · $fmt",
+      "pipe($d1, $d2, $d3): %.2f см³ · ~%.1f г PLA (100%%) · $fmt".format(cm3, pla),
       color = DkMut, fontFamily = Mono,
       fontSize = 8.sp
     )
@@ -75,8 +90,8 @@ fun Section03(d: DeckState) {
       Modifier.fillMaxWidth(),
       Arrangement.spacedBy(6.dp)
     ) {
-      OutlinedTextField(nm, { nm = it },
-        Modifier.weight(1f))
+      OutlinedTextField(nm, { nm = it }, Modifier.weight(1f),
+        singleLine = true, textStyle = deckFieldStyle(), colors = deckFieldColors())
       DeckKey(fmt, Modifier.weight(1f), DkBrd) {
         fmt = when (fmt) {
           "stl" -> "glb"
@@ -139,6 +154,8 @@ fun Section03(d: DeckState) {
     OutlinedTextField(
       d.bobCode, { d.bobCode = it },
       Modifier.fillMaxWidth().height(76.dp),
+      textStyle = deckFieldStyle(),
+      colors = deckFieldColors(),
       label = { Text("Код .pipe", fontSize = 10.sp) }
     )
     Row(
@@ -155,6 +172,10 @@ fun Section03(d: DeckState) {
     if (d.bobOut.isNotEmpty()) {
       Text(d.bobOut, color = DkCyn, fontSize = 9.sp)
     }
+    val curStl = if (d.bobOut.startsWith("FILE: ")) {
+      d.bobOut.lineSequence().first().removePrefix("FILE: ").trim()
+    } else "$nm.stl"
+    StlViewer3d(curStl) { d.st = it }
   }
 }
 
@@ -279,7 +300,7 @@ fun Section04(d: DeckState) {
       Arrangement.spacedBy(6.dp)
     ) {
       DeckKey("ФОТО С ТЕЛЕФОНА",
-        Modifier.weight(1.4f), DkAmb, DkAmb) {}
+        Modifier.weight(1.4f), DkAmb, DkAmb) { pickRef.launch("image/*") }
       DeckKey("СБРОС ФОТО",
         Modifier.weight(1f), DkAmb, DkAmb) {
         d.sc.launch(Dispatchers.IO) {
@@ -425,6 +446,7 @@ fun Section04(d: DeckState) {
       Text(sdSt, color = DkCyn,
         fontFamily = Mono, fontSize = 9.sp)
     }
+    SdGalleryBlock(d)
     DeckKey("GIF ИЗ КАДРА", border = DkCyn,
       textCol = DkCyn) {
       d.sc.launch(Dispatchers.IO) {
