@@ -193,6 +193,16 @@ fun SecTop(d: DeckState) {
             NativeApi.post("/api/llm/switch", j)
           }
         }
+      },
+      tickerText = when {
+        d.vDown || (d.prompt.isNotBlank() && !d.st.contains("ГОВОРИТ")) -> d.prompt
+        d.reply.isNotBlank() -> d.reply
+        else -> d.selLlm
+      },
+      roleTag = when {
+        d.st.contains("ГОВОРИТ") || d.st.contains("ДУМАЕТ") -> "NOW PLAYING // AGENT"
+        d.vDown || d.prompt.isNotBlank() -> "LIVE INPUT // USER"
+        else -> "STANDBY // RADIO"
       }
     )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

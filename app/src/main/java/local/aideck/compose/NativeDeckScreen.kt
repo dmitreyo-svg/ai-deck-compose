@@ -1,4 +1,6 @@
 package local.aideck.compose
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.*
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.*
@@ -154,6 +156,14 @@ fun NativeDeckScreen() {
       androidx.core.view.WindowCompat.getInsetsController(win, curView).isAppearanceLightStatusBars = false
     }
   }
+  if (DeckHubNav.slideId.isNotEmpty()) {
+    CyberTabSlideHost(d, DeckHubNav.slideId, { DeckHubNav.slideId = it }, { DeckHubNav.slideId = "" })
+    return
+  }
+  if (DeckHubNav.overview) {
+    CyberOverviewPane(d) { DeckHubNav.overview = false }
+    return
+  }
   val winIdx = if (WebNav.open) 2 else if (SlicerNav.open) 1 else 0
   if (winIdx > 0) {
     Box(Modifier.fillMaxSize()) {
@@ -198,7 +208,7 @@ fun NativeDeckScreen() {
       .background(DkBg)
       .navigationBarsPadding()
       .imePadding()
-      .dotGrid().verticalScroll(rememberScrollState())
+      .dotGrid().pointerInput(Unit) { detectTransformGestures { _, _, zoom, _ -> if (zoom < 0.86f) DeckHubNav.overview = true else if (zoom > 1.14f) DeckHubNav.overview = false } }.verticalScroll(rememberScrollState())
       .padding(8.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp)
   ) {

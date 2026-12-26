@@ -265,7 +265,9 @@ fun EqPanel(
   rms: Float,
   modelTag: String,
   onStop: () -> Unit,
-  onCycleModel: () -> Unit
+  onCycleModel: () -> Unit,
+  tickerText: String = "",
+  roleTag: String = ""
 ) {
   Column(
     Modifier.width(92.dp).height(132.dp)
@@ -291,94 +293,20 @@ fun EqPanel(
     Arrangement.SpaceBetween,
     Alignment.CenterHorizontally
   ) {
-    val eqTick = eqPulse(active)
-  Canvas(Modifier.fillMaxWidth().height(42.dp)) {
-      val cw = size.width / 4f
-      val gap = 1.5.dp.toPx()
-      val cy = size.height / 2f
-      val hh = 15.dp.toPx()
-      val ins = 3.5.dp.toPx()
-      val mid = 2.dp.toPx()
-      val st = androidx.compose.ui.graphics
-        .drawscope.Stroke(1.5.dp.toPx())
-      drawRect(Color(0xFF17191A))
-      val tk = 8.dp.toPx()
-      val tw = 1.5.dp.toPx()
-      val tc = DkTxt.copy(alpha = 0.65f)
-      val w = size.width; val h = size.height
-      val m = 2.dp.toPx()
-      drawLine(tc, Offset(m, m), Offset(m + tk, m), tw)
-      drawLine(tc, Offset(m, m), Offset(m, m + tk), tw)
-      drawLine(tc, Offset(w - m, m),
-        Offset(w - m - tk, m), tw)
-      drawLine(tc, Offset(w - m, m),
-        Offset(w - m, m + tk), tw)
-      drawLine(tc, Offset(m, h - m),
-        Offset(m + tk, h - m), tw)
-      drawLine(tc, Offset(m, h - m),
-        Offset(m, h - m - tk), tw)
-      drawLine(tc, Offset(w - m, h - m),
-        Offset(w - m - tk, h - m), tw)
-      drawLine(tc, Offset(w - m, h - m),
-        Offset(w - m, h - m - tk), tw)
-      drawLine(DkAmb, Offset(0f, 0f),
-        Offset(size.width, 0f), 1.4.dp.toPx())
-      drawLine(DkAmb, Offset(0f, 0f),
-        Offset(0f, size.height), 1.4.dp.toPx())
-      drawLine(DkAmb, Offset(size.width, 0f),
-        Offset(size.width, size.height), 1.4.dp.toPx())
-      val bh = 3.2.dp.toPx()
-      drawRect(DkCyn, Offset(0f, size.height - bh),
-        androidx.compose.ui.geometry.Size(size.width, bh))
-      val wavePos = eqTick % 4
-      for (i in 0 until 4) {
-        val x0 = i * cw + gap
-        val x1 = (i + 1) * cw - gap
-        val fl = i % 2 == 0
-        val dist = kotlin.math.abs((wavePos % 4) - i)
-        val wave = (1f - dist * 0.28f).coerceIn(0.22f, 1f)
-        val level = maxOf(wave, (rms * 2.2f).coerceIn(0f, 1f))
-        val on = active
-        fun trap(ya: Float, yb: Float, inv: Boolean) =
-          Path().apply {
-            val ta = if (inv) ins else 0f
-            val tb = if (inv) 0f else ins
-            moveTo(x0 + ta, ya)
-            lineTo(x1 - ta, ya)
-            lineTo(x1 - tb, yb)
-            lineTo(x0 + tb, yb)
-            close()
-          }
-        val top = trap(cy - hh, cy - mid, !fl)
-        val bot = trap(cy + mid, cy + hh, !fl)
-        val met = Brush.verticalGradient(
-          listOf(
-            Color(0xFF8C5308), Color(0xFFFFE79A),
-            Color(0xFFD99A26), Color(0xFF5A3304)
-          ),
-          startY = cy - hh, endY = cy - mid
-        )
-        val metC = Brush.verticalGradient(
-          listOf(
-            Color(0xFF0D594D), Color(0xFFB8FFF2),
-            Color(0xFF38D9C0), Color(0xFF083A32)
-          ),
-          startY = cy + mid, endY = cy + hh
-        )
-        if (on) {
-          drawPath(top, met, alpha = level)
-          drawPath(top, Color(0xFFFFF3C4).copy(alpha = 0.45f + 0.55f * level), style = st)
-        } else {
-          drawPath(top, DkTxt.copy(0.28f))
-        }
-        if (active) {
-          drawPath(bot, metC, alpha = 0.35f + 0.65f * level)
-          drawPath(bot, DkCyn.copy(alpha = 0.55f + 0.45f * level), style = st)
-        } else {
-          drawPath(bot, DkTxt.copy(0.28f), style = st)
-        }
+    val autoRole = roleTag.ifBlank {
+      when {
+        active && rms > 0.14f -> "NOW PLAYING // AGENT"
+        active -> "LIVE INPUT // USER"
+        else -> "STANDBY // RADIO"
       }
     }
+    RetroRadioEq(
+      active = active,
+      level = rms,
+      tickerText = tickerText.ifBlank { modelTag },
+      roleTag = autoRole,
+      modifier = Modifier.fillMaxWidth().height(64.dp)
+    )
     DeckKey(
       "СТОП", Modifier.fillMaxWidth().height(23.dp),
       border = DkRed, textCol = Color(0xFFF87171),
