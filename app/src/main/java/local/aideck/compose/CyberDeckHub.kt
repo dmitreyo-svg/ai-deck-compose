@@ -1,4 +1,7 @@
 package local.aideck.compose
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.animation.*
@@ -71,6 +74,35 @@ private fun DeckBarStrip(tint: Color, mod: Modifier = Modifier) {
   }
 }
 
+@Composable
+private fun DeckStatusBanner(sel: String, st: String, text: String, progress: Float) {
+  Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(Color(0xFF0B1014)).border(1.dp, DkBrd)) {
+    Box(Modifier.width(18.dp).fillMaxHeight().background(Color(0xFFD5DCE2)), Alignment.Center) {
+      Text("AT // ${sel}_32", color = Color(0xFF0B1014), fontFamily = Mono, fontSize = 5.5.sp,
+        fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+        modifier = Modifier.graphicsLayer { rotationZ = -90f })
+    }
+    Box(Modifier.weight(1f).padding(8.dp, 6.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+          Text("$sel · ${st.take(10)}", color = DkAmb, fontFamily = Mono, fontSize = 6.sp, maxLines = 1)
+          Text("${(progress * 100).toInt().toString().padStart(2, '0')}%", color = DkMut, fontFamily = Mono, fontSize = 6.sp)
+        }
+        Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF28323A))) {
+          Box(Modifier.fillMaxWidth(progress.coerceIn(0.05f, 1f)).fillMaxHeight().background(DkAmb))
+        }
+        Text(text.ifBlank { "КАНАЛ ГОТОВ..." }, color = DkTxt, fontFamily = Mono, fontSize = 8.sp,
+          modifier = Modifier.padding(top = 2.dp, end = 14.dp, bottom = 2.dp))
+      }
+      Canvas(Modifier.align(Alignment.BottomEnd).size(12.dp)) {
+        val stp = 4.dp.toPx(); val r = 1.dp.toPx()
+        for (rw in 0..2) for (cl in 0..2) if (rw + cl >= 2) {
+          drawCircle(Color(0xFFD5DCE2), r, androidx.compose.ui.geometry.Offset(cl * stp + r, rw * stp + r))
+        }
+      }
+    }
+  }
+}
 @Composable
 fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
   var sel by remember { mutableStateOf(DeckHubNav.lastSel) }
@@ -149,51 +181,54 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         }
       }
       val dirList: @Composable ColumnScope.() -> Unit = {
-        Text("DIRECTORY", color = DkAmb, fontFamily = Mono,
-          fontSize = 7.sp)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+          Text("КАНАЛЫ", color = DkMut, fontFamily = Mono, fontSize = 6.sp,
+            modifier = Modifier.border(1.dp, DkBrd).padding(5.dp, 2.dp))
+          Text("DIRECTORY // 01–09", color = Color(0xFF0A0E12), fontFamily = Mono, fontSize = 6.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1,
+            modifier = Modifier.weight(1f).background(DkAmb).padding(5.dp, 2.dp))
+        }
         val selIdx = deckSlideOrder.indexOf(sel).coerceAtLeast(0)
         Column(
-          Modifier.verticalScroll(rememberScrollState())
-            .padding(top = 2.dp, bottom = 14.dp),
+          Modifier.fillMaxWidth().weight(1f)
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+              drawContent()
+              drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to Color.Transparent, 0.09f to Color.Black, 0.88f to Color.Black, 1f to Color.Transparent
+              ), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }
+            .verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 12.dp),
           verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
           deckSlideOrder.forEachIndexed { idx, id ->
             val act = sel == id
             val dist = kotlin.math.abs(idx - selIdx).coerceAtMost(5)
-            val drumSc = 1f - dist * 0.025f
-            val drumAlpha = (1f - dist * 0.11f).coerceIn(0.45f, 1f)
-            val drumRot = ((idx - selIdx) * -3.5f).coerceIn(-14f, 14f)
-            val bg = if (act) DkAmb.copy(0.28f) else Color(0xFF10151B)
-            val lbl = if (isLand) (deckSlideTitles[id] ?: id)
-              else "$id ${shortNames[id] ?: ""}"
+            val fg = if (act) Color(0xFF0A0E12) else DkTxt
+            val lbl = if (isLand) (deckSlideTitles[id] ?: id) else "$id ${shortNames[id] ?: ""}"
             Row(
-              Modifier.fillMaxWidth()
-                .graphicsLayer {
-                  scaleX = drumSc
-                  scaleY = drumSc
-                  alpha = drumAlpha
-                  rotationX = drumRot
-                  cameraDistance = 14f * density
-                }
-                .background(bg)
+              Modifier.fillMaxWidth().graphicsLayer {
+                val sc = 1f - dist * 0.028f
+                scaleX = sc; scaleY = sc
+                alpha = (1f - dist * 0.12f).coerceIn(0.40f, 1f)
+                rotationX = ((idx - selIdx) * -4.2f).coerceIn(-16f, 16f)
+                cameraDistance = 13f * density
+              }.background(if (act) DkAmb else Color(0xFF10151B))
                 .border(1.dp, if (act) DkAmb.copy(dirPulse) else DkBrd)
-                .clickable {
-                  if (sel == id) {
-                    DeckHubNav.slideId = id
-                  } else {
-                    sel = id
-                    DeckHubNav.lastSel = id
-                  }
-                }
-                .padding(horizontal = 4.dp, vertical = 2.5.dp),
-              horizontalArrangement = Arrangement.spacedBy(4.dp),
-              verticalAlignment = Alignment.CenterVertically
+                .clickable { if (sel == id) DeckHubNav.slideId = id else { sel = id; DeckHubNav.lastSel = id } }
+                .padding(4.dp, 2.5.dp),
+              Arrangement.spacedBy(4.dp), Alignment.CenterVertically
             ) {
-              DeckTabIcon(id, if (act) DkAmb else DkCyn)
-              Text(lbl, color = if (act) DkAmb else DkTxt,
-                fontFamily = Mono, fontSize = 6.5.sp, maxLines = 1)
+              DeckTabIcon(id, if (act) Color(0xFF0A0E12) else DkCyn)
+              Text(lbl, color = fg, fontWeight = if (act) FontWeight.Bold else FontWeight.Normal,
+                fontFamily = Mono, fontSize = 6.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
+              if (act) Text("»", color = Color(0xFF0A0E12), fontFamily = Mono, fontSize = 7.sp)
             }
           }
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.End) {
+          Text("ЗАКРЫТЬ", color = DkAmb, fontFamily = Mono, fontSize = 6.sp,
+            modifier = Modifier.border(1.dp, DkAmb.copy(0.75f)).clickable { exiting = true }.padding(5.dp, 1.5.dp))
         }
       }
       val midCard: @Composable ColumnScope.() -> Unit = {
@@ -210,6 +245,10 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               fontSize = 8.sp)
           }
         }
+        Text("HOLO CAPTURE // LINK ACTIVE", color = DkCyn,
+          fontFamily = Mono, fontSize = 5.5.sp, maxLines = 1,
+          modifier = Modifier.fillMaxWidth()
+            .background(Color(0xFF0E141A)).padding(4.dp, 1.5.dp))
         RetroRadioEq(
           active = d.vDown || d.st.contains("ГОВОРИТ"),
           level = d.rms,
@@ -230,6 +269,15 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           Text("NODE-$sel", color = DkAmb, fontFamily = Mono, fontSize = 6.5.sp)
           Text(shortNames[sel] ?: "SYS", color = DkCyn, fontFamily = Mono, fontSize = 6.5.sp)
         }
+        Text("SLOT-$sel", color = DkAmb, fontFamily = Mono,
+          fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+          Text("$sel / 09", color = DkTxt, fontFamily = Mono, fontSize = 6.sp,
+            modifier = Modifier.weight(1f).border(1.dp, DkBrd).padding(4.dp, 2.dp))
+          Text(if (d.vDown) "TX LIVE" else "RX IDLE", color = DkCyn,
+            fontFamily = Mono, fontSize = 6.sp,
+            modifier = Modifier.weight(1f).border(1.dp, DkCyn.copy(0.6f)).padding(4.dp, 2.dp))
+        }
         DeckBarStrip(DkAmb)
       }
       val dosGlitch = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -245,6 +293,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
+          Box(Modifier.width(4.dp).height(10.dp).background(Color(0xFFD5DCE2)))
           Text("DOSSIER // $sel · ${shortNames[sel] ?: "SYS"}",
             color = DkAmb, fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
           Text(if (d.vDown) "LIVE" else "READY",
@@ -288,11 +337,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
                     .border(1.dp, DkAmb).padding(4.dp))
               }
             }
-            Text(d.reply.ifBlank { "КАНАЛ ГОТОВ // ПОВТОРНЫЙ ТАП ОТКРЫВАЕТ СЛАЙД $sel" },
-              color = DkCyn, fontFamily = Mono, fontSize = 7.5.sp,
-              modifier = Modifier.fillMaxWidth()
-                .background(DkCyn.copy(0.09f))
-                .border(1.dp, DkCyn.copy(0.7f)).padding(4.dp))
+            DeckStatusBanner(sel, d.st, d.reply.ifBlank { "КАНАЛ ГОТОВ..." }, if (d.vDown) 0.72f else 0.18f)
           }
           if (dg > 0.03f) {
             Canvas(Modifier.matchParentSize()) {
@@ -306,7 +351,20 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
             }
           }
         }
-        DeckBarStrip(DkCyn)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(DkBrd))
+      Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        Text("ROOT@NC-DECK // SYNC", color = DkMut, fontFamily = Mono, fontSize = 5.5.sp, maxLines = 1)
+        Text("CH-$sel", color = DkAmb, fontFamily = Mono, fontSize = 5.5.sp, maxLines = 1)
+      }
+      Row(Modifier.fillMaxWidth(),
+        Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        DeckBarStrip(DkCyn, Modifier.weight(1f))
+        Text("DECK+", color = Color(0xFF0A0E12),
+          fontFamily = Mono, fontSize = 6.sp,
+          fontWeight = FontWeight.Bold,
+          modifier = Modifier.background(Color(0xFFD5DCE2))
+            .padding(4.dp, 1.5.dp))
+      }
       }
       if (isLand) {
         Row(

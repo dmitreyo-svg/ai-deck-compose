@@ -52,17 +52,20 @@ fun SecTop(d: DeckState) {
     Arrangement.SpaceBetween,
     Alignment.CenterVertically
   ) {
-    DeckKey("ОБЗОР", border = DkCyn, textCol = DkCyn) { DeckHubNav.overview = true }
     Text(
       "[ AI-DECK // 8090 ]  TERMUX-NODE",
       color = DkAmb, fontFamily = Mono,
-      fontSize = 11.sp, letterSpacing = 1.6.sp,
-      fontWeight = FontWeight.Bold, maxLines = 1
+      fontSize = 10.sp, letterSpacing = 0.8.sp,
+      fontWeight = FontWeight.Bold, maxLines = 1,
+      softWrap = false,
+      overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+      modifier = Modifier.weight(1f).padding(end = 6.dp)
     )
     Text(
       d.badge,
       color = if (ramLow || hot) DkAmb else DkCyn,
       fontFamily = Mono, fontSize = 9.sp, maxLines = 1,
+      softWrap = false,
       modifier = Modifier.background(DkWell)
         .border(1.dp, DkMut).padding(5.dp, 2.dp)
     )
@@ -108,7 +111,7 @@ fun SecTop(d: DeckState) {
   }
   Row(
     Modifier.fillMaxWidth(),
-    Arrangement.spacedBy(8.dp),
+    Arrangement.spacedBy(5.dp),
     Alignment.CenterVertically
   ) {
     OffRocker(
@@ -123,10 +126,14 @@ fun SecTop(d: DeckState) {
       }
     )
     DeckKey(
-      "ПОВТОР TTS", Modifier.weight(0.45f).height(32.dp),
+      "ПОВТОР TTS", Modifier.weight(0.36f).height(32.dp),
       border = DkAmbDim, textCol = DkAmb
     ) { d.speak(d.reply) }
-    BgTaskSlot(Modifier.weight(0.55f).height(32.dp).clickable { val sec = if ("3D" in d.st) "03" else "04"; d.folded = d.folded - sec })
+    BgTaskSlot(Modifier.weight(0.40f).height(32.dp).clickable { val sec = if ("3D" in d.st) "03" else "04"; d.folded = d.folded - sec })
+    DeckKey(
+      "ОБЗОР", Modifier.weight(0.26f).height(32.dp),
+      border = DkCyn, textCol = DkCyn
+    ) { DeckHubNav.overview = true }
   }
   Row(
     Modifier.fillMaxWidth()

@@ -178,12 +178,28 @@ fun DeckSection(
       ) {
         val secId = Regex("0[1-9]").find(head)?.value ?: "09"
         DeckTabIcon(secId, if (secId in listOf("03", "04")) DkAmb else DkCyn)
+        Spacer(Modifier.width(5.dp))
         Text(
-          titleCol, color = DkAmb,
-          fontFamily = Mono, fontSize = 11.sp,
+          titleCol,
+          modifier = Modifier.weight(1f).padding(end = 6.dp),
+          softWrap = false,
+          overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+          color = DkAmb,
+          fontFamily = Mono,
+          fontSize = 11.sp,
           fontWeight = FontWeight.Bold,
-          letterSpacing = 0.9.sp, maxLines = 1
+          letterSpacing = 0.9.sp,
+          maxLines = 1
         )
+        val winId = Regex("(?<!\\d)(0[1-9])(?!\\d)").find(head)?.groupValues?.get(1)
+        if (winId != null) {
+          DeckKey("ОКНО", border = DkCyn, textCol = DkCyn) {
+            DeckHubNav.overview = false
+            DeckHubNav.lastSel = winId
+            DeckHubNav.slideId = winId
+          }
+          Spacer(Modifier.width(6.dp))
+        }
         Text(
           badge, color = DkCyn,
           fontFamily = Mono, fontSize = 10.sp,
@@ -218,57 +234,140 @@ fun RetroRadioEq(
     targetValue = 6.283185f,
     animationSpec = androidx.compose.animation.core.infiniteRepeatable(
       animation = androidx.compose.animation.core.tween(
-        durationMillis = if (active) 950 else 3600,
+        durationMillis = if (active) 900 else 3200,
         easing = androidx.compose.animation.core.LinearEasing
       )
     ),
     label = "eqPhase"
   )
-  val peaks = remember { FloatArray(10) { 0.16f } }
-  val bands = listOf("60HZ", "120", "250", "500", "1KHZ", "2KHZ", "4KHZ", "8KHZ", "12K", "16K")
+  val peaks = remember { FloatArray(12) { 0.22f } }
+  val bands = listOf("60HZ", "250", "1KHZ", "4KHZ", "16K")
+  val frameSh = remember { cutShape(10f) }
   Column(
     modifier
-      .background(Color(0xFF070C10))
-      .border(1.dp, Color(0xFF6EF6FF).copy(alpha = 0.75f))
-      .padding(horizontal = 6.dp, vertical = 4.dp),
-    verticalArrangement = Arrangement.spacedBy(2.dp)
+      .background(Color(0xFF04090D), frameSh)
+      .border(1.5.dp, Color(0xFF8FFBFF), frameSh)
+      .padding(horizontal = 6.dp, vertical = 3.dp),
+    verticalArrangement = Arrangement.spacedBy(1.dp)
   ) {
+    Column(
+      Modifier.fillMaxWidth(),
+      horizontalAlignment = Alignment.End
+    ) {
+      if (roleTag.isNotBlank()) {
+        Text(
+          roleTag,
+          color = Color(0xFF7AF6FF).copy(alpha = 0.72f),
+          fontFamily = Mono,
+          fontSize = 5.5.sp,
+          maxLines = 1,
+          softWrap = false
+        )
+      }
+      if (tickerText.isNotBlank()) {
+        val raw = tickerText.uppercase()
+        val shifted = if (raw.length > 14) {
+          val loop = "$raw   //   "
+          val off = ((phase / 6.283185f) * loop.length).toInt() % loop.length
+          (loop + loop).substring(off, off + 14)
+        } else {
+          raw
+        }
+        Text(
+          shifted,
+          color = Color(0xFFE9FFFF),
+          fontFamily = Mono,
+          fontSize = 8.5.sp,
+          letterSpacing = 0.6.sp,
+          fontWeight = FontWeight.Bold,
+          maxLines = 1,
+          softWrap = false,
+          overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
+      }
+    }
     Canvas(Modifier.fillMaxWidth().weight(1f)) {
-      val cols = 10
-      val rows = 12
-      val gapX = 3.dp.toPx()
-      val gapY = 2.dp.toPx()
-      val cellW = (size.width - gapX * (cols - 1)) / cols
+      val dotStep = 4.dp.toPx()
+      val dotR = 0.7.dp.toPx()
+      var dy = dotStep * 0.5f
+      while (dy < size.height) {
+        var dx = dotStep * 0.5f
+        while (dx < size.width) {
+          drawCircle(
+            Color(0xFF14313B).copy(alpha = 0.55f),
+            radius = dotR,
+            center = androidx.compose.ui.geometry.Offset(dx, dy)
+          )
+          dx += dotStep
+        }
+        dy += dotStep
+      }
+      val railPad = 4.dp.toPx()
+      for (t in 0 until 8) {
+        val ty = (t + 0.5f) * (size.height / 8f)
+        drawCircle(
+          Color(0xFF6EF6FF).copy(alpha = 0.55f),
+          radius = 0.9.dp.toPx(),
+          center = androidx.compose.ui.geometry.Offset(1.2.dp.toPx(), ty)
+        )
+        drawCircle(
+          Color(0xFF6EF6FF).copy(alpha = 0.55f),
+          radius = 0.9.dp.toPx(),
+          center = androidx.compose.ui.geometry.Offset(size.width - 1.2.dp.toPx(), ty)
+        )
+      }
+      val cols = 12
+      val rows = 10
+      val gapX = 2.4.dp.toPx()
+      val gapY = 1.6.dp.toPx()
+      val cellW = (size.width - railPad * 2f - gapX * (cols - 1)) / cols
       val cellH = (size.height - gapY * (rows - 1)) / rows
       for (c in 0 until cols) {
-        val w1 = kotlin.math.sin(phase * 2.0f + c * 0.72f) * 0.5f + 0.5f
-        val w2 = kotlin.math.cos(phase * 3.1f - c * 1.15f) * 0.5f + 0.5f
-        val env = 1f - kotlin.math.abs(c - 3.6f) / 7.5f
+        val w1 = kotlin.math.sin(phase * 2.0f + c * 0.62f) * 0.5f + 0.5f
+        val w2 = kotlin.math.cos(phase * 2.9f - c * 0.95f) * 0.5f + 0.5f
+        val bell = (1f - kotlin.math.abs(c - 4.4f) / 7.8f).coerceIn(0.28f, 1f)
         val lvl = if (active) {
-          (0.14f + (w1 * 0.58f + w2 * 0.42f) * 0.84f * env.coerceIn(0.35f, 1f)).coerceIn(0.1f, 1f)
+          (0.18f + (w1 * 0.55f + w2 * 0.45f) * 0.80f * bell + level * 0.25f).coerceIn(0.14f, 1f)
         } else {
-          (0.08f + w1 * 0.14f * env.coerceIn(0.4f, 1f)).coerceIn(0.08f, 0.28f)
+          (0.14f + w1 * 0.24f * bell).coerceIn(0.10f, 0.44f)
         }
-        if (lvl >= peaks[c]) peaks[c] = lvl else peaks[c] = (peaks[c] - 0.018f).coerceAtLeast(lvl)
+        if (lvl >= peaks[c]) peaks[c] = lvl else peaks[c] = (peaks[c] - 0.016f).coerceAtLeast(lvl)
         val litRows = (lvl * rows).toInt().coerceIn(1, rows)
-        val peakRow = (peaks[c] * (rows - 1)).toInt().coerceIn(0, rows - 1)
-        val x = c * (cellW + gapX)
+        val x = railPad + c * (cellW + gapX)
         for (r in 0 until rows) {
+          if (r >= litRows) continue
           val y = (rows - 1 - r) * (cellH + gapY)
+          val topCap = r >= litRows - 2
           val col = when {
-            r == peakRow && active -> Color(0xFFEFFFFF)
-            r >= litRows -> Color(0xFF0D2026)
-            r >= litRows - 2 && active -> Color(0xFFD8FEFF)
-            r >= rows * 0.55f -> Color(0xFF56ECF5)
-            else -> Color(0xFF147E8B)
+            topCap -> Color(0xFFF2FFFF)
+            r >= litRows - 4 -> Color(0xFF66F4FC)
+            else -> Color(0xFF157684)
           }
-          drawRect(col, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(cellW, cellH))
+          val skew = cellH * 0.42f
+          val seg = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x, y + skew)
+            lineTo(x + cellW, y)
+            lineTo(x + cellW, y + cellH - skew * 0.4f)
+            lineTo(x, y + cellH + skew * 0.6f)
+            close()
+          }
+          if (topCap) {
+            drawPath(seg, Color(0xFFA8FCFF).copy(alpha = 0.34f))
+          }
+          drawPath(seg, col)
         }
       }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
       bands.forEach { b ->
-        Text(b, color = Color(0xFF6EF6FF).copy(alpha = 0.72f), fontFamily = Mono, fontSize = 5.sp, maxLines = 1)
+        Text(
+          b,
+          color = Color(0xFF9BF9FF).copy(alpha = 0.78f),
+          fontFamily = Mono,
+          fontSize = 5.sp,
+          maxLines = 1,
+          softWrap = false
+        )
       }
     }
   }
