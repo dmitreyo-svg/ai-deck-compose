@@ -36,7 +36,8 @@ fun CyberOverlayWindow(
   var offX by remember { mutableFloatStateOf(0f) }
   var offY by remember { mutableFloatStateOf(0f) }
   val isLand = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-  LaunchedEffect(Unit) { appeared = true }
+  LaunchedEffect(Unit) { closing = false; appeared = true }
+  LaunchedEffect(isLand) { offX = 0f; offY = 0f }
   val openAnim by animateFloatAsState(
     targetValue = if (appeared && !minimized && !closing) 1f else 0f,
     animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
@@ -50,11 +51,11 @@ fun CyberOverlayWindow(
     if (minimized) {
       Row(
         Modifier.align(Alignment.BottomStart)
-          .background(Color(0xE60D1116)).border(1.dp, accent)
-          .clickable { minimized = false }.padding(horizontal = 10.dp, vertical = 6.dp),
+          .background(Color(0xEE0B1016)).border(1.3.dp, DkCyn)
+          .clickable { offX = 0f; offY = 0f; minimized = false }.padding(horizontal = 10.dp, vertical = 6.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically
       ) {
-        Text("▣ $title", color = accent, fontFamily = Mono, fontSize = 9.sp)
+        Text("▣ MIN // $title", color = accent, fontFamily = Mono, fontSize = 9.sp)
         Text("[+]", color = DkCyn, fontFamily = Mono, fontSize = 9.sp)
       }
       return@Box
@@ -131,7 +132,7 @@ fun CyberOverlayWindow(
           content()
         }
         Row(Modifier.fillMaxWidth(), Arrangement.End) {
-          DeckKey("C  ЗАКР.", border = accent, textCol = accent) { closing = true }
+          DeckKey("C  ЗАКР.", border = accent, textCol = accent) { if (!closing) { minimized = false; offX = 0f; offY = 0f; closing = true } }
         }
       }
     }

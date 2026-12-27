@@ -101,6 +101,7 @@ fun SlicerWindow(onClose: () -> Unit) {
     val win = (keepView.context as? android.app.Activity)?.window
     win?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     onDispose {
+      playHead = false
       win?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
   }
@@ -328,8 +329,9 @@ fun SlicerWindow(onClose: () -> Unit) {
         colors = SliderDefaults.colors(thumbColor = DkAmb, activeTrackColor = DkCyn, inactiveTrackColor = DkWell))
       if (brkTxt.isNotEmpty()) Text(brkTxt, color = DkAmb, fontFamily = Mono, fontSize = 7.sp)
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        DeckKey(if (playHead) "ПАУЗА" else "ПУСК", Modifier.weight(1f), if (playHead) DkAmb else DkCyn) { playHead = !playHead }
-        DeckKey(if (view3d) "3D" else "2D", Modifier.weight(1f)) { view3d = !view3d; loadLayer(curLay) }
+        DeckKey(if (playHead) "ПАУЗА" else "ПУСК", Modifier.weight(1f), if (playHead) DkAmb else DkCyn) { if (segs.isNotEmpty()) playHead = !playHead }
+        DeckKey(if (view3d) "3D" else "2D", Modifier.weight(1f)) { playHead = false; view3d = !view3d; loadLayer(curLay) }
+        DeckKey("0°", Modifier.weight(0.7f)) { playHead = false; yaw = 0.55f; pitch = 0.68f; stepPct = 1f }
         DeckKey("СТ", Modifier.weight(1f), if (showW) DkCyn else DkBrd) { showW = !showW }
         DeckKey("ЗАП", Modifier.weight(1f), if (showI) DkAmb else DkBrd) { showI = !showI }
         DeckKey("ХОЛ", Modifier.weight(1f), if (showT) DkTxt else DkBrd) { showT = !showT }

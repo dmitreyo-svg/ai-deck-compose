@@ -1,4 +1,5 @@
 package local.aideck.compose
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.animateFloat
 import android.view.MotionEvent
 import androidx.compose.foundation.*
@@ -83,7 +84,7 @@ fun DeckKey(
   onClick: () -> Unit
 ) {
   val keyInter = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-  val isPr by androidx.compose.foundation.interaction.collectIsPressedAsState(keyInter)
+  val isPr by keyInter.collectIsPressedAsState()
   val prSc by androidx.compose.animation.core.animateFloatAsState(
     targetValue = if (isPr) 0.94f else 1f,
     animationSpec = androidx.compose.animation.core.spring(stiffness = 650f),
@@ -93,8 +94,9 @@ fun DeckKey(
   Box(
     modifier.height(30.dp)
       .background(bg, sh)
-      .border(1.dp, border, sh)
-      .clickable { onClick() }
+      .border(1.dp, if (isPr) DkCyn else border, sh)
+      .graphicsLayer { scaleX = prSc; scaleY = prSc }
+      .clickable(interactionSource = keyInter, indication = null) { onClick() }
       .padding(horizontal = 8.dp),
     Alignment.Center
   ) {

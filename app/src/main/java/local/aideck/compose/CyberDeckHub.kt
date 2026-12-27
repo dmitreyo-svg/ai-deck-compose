@@ -1,4 +1,5 @@
 package local.aideck.compose
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
@@ -59,7 +60,7 @@ private fun CutFrame(
 fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
   var sel by remember { mutableStateOf(DeckHubNav.lastSel) }
   var entered by remember { mutableStateOf(false) }
-  LaunchedEffect(Unit) { entered = true }
+  LaunchedEffect(Unit) { exiting = false; entered = true }
   val openP by androidx.compose.animation.core
     .animateFloatAsState(
       targetValue = if (entered) 1f else 0f,
@@ -67,6 +68,16 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         .spring(dampingRatio = 0.80f, stiffness = 300f),
       label = "hub3dOpen"
     )
+  val dirInf = androidx.compose.animation.core.rememberInfiniteTransition(label = "dirP")
+  val dirPulse by dirInf.animateFloat(
+    initialValue = 0.50f,
+    targetValue = 1.0f,
+    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+      animation = androidx.compose.animation.core.tween(950),
+      repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+    ),
+    label = "dirPulse"
+  )
   val isLand = androidx.compose.ui.platform
     .LocalConfiguration.current.orientation ==
     android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -105,8 +116,10 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           fontFamily = Mono, fontSize = 9.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
           DeckKey("СЛАЙД $sel", border = DkCyn, textCol = DkCyn) {
-            DeckHubNav.lastSel = sel
-            DeckHubNav.slideId = sel
+            if (!exiting) {
+              DeckHubNav.lastSel = sel
+              DeckHubNav.slideId = sel
+            }
           }
           DeckKey("КЛАССИКА", border = DkAmb, textCol = DkAmb) {
             onClassic()
@@ -127,7 +140,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               else "$id ${shortNames[id] ?: ""}"
             Row(
               Modifier.fillMaxWidth().background(bg)
-                .border(1.dp, if (act) DkAmb else DkBrd)
+                .border(1.dp, if (act) DkAmb.copy(dirPulse) else DkBrd)
                 .clickable {
                   sel = id
                   DeckHubNav.lastSel = id
@@ -330,6 +343,13 @@ fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClos
           }
         }
         AnimatedContent(
+          modifier = Modifier.graphicsLayer {
+            val g = slideGlitch.value
+            rotationY = g * 6f
+            val sc = 1f - g * 0.03f
+            scaleX = sc; scaleY = sc
+            cameraDistance = 16f * density
+          },
           targetState = id,
           transitionSpec = {
             val dir = if (deckSlideOrder.indexOf(targetState) >= deckSlideOrder.indexOf(initialState)) 1 else -1
@@ -359,7 +379,7 @@ fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClos
             Modifier.weight(1f).height(20.dp)
               .background(if (act) DkAmb.copy(alpha = 0.24f) else Color(0xFF10151B))
               .border(1.dp, if (act) DkAmb else DkBrd)
-              .clickable { onPick(num) },
+              .clickable { if (num != id) onPick(num) },
             contentAlignment = Alignment.Center
           ) {
             Text(num, color = if (act) DkAmb else DkMut, fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
