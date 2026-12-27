@@ -27,6 +27,26 @@ fun SlicerWindow(onClose: () -> Unit) {
   var yaw by remember { mutableFloatStateOf(0.55f) }
   var pitch by remember { mutableFloatStateOf(0.68f) }
   var stepPct by remember { mutableFloatStateOf(1f) }
+  var playHead by remember { mutableStateOf(false) }
+  val segLens = remember(segs) {
+    val arr = FloatArray(segs.size)
+    var acc = 0f
+    for (i in segs.indices) {
+      val g = segs[i]
+      val d = kotlin.math.hypot(g[2] - g[0], g[3] - g[1]).coerceAtLeast(0.05f)
+      acc += d
+      arr[i] = acc
+    }
+    arr
+  }
+  val totalMm = segLens.lastOrNull() ?: 0f
+  LaunchedEffect(playHead, curLay, totalMm) {
+    while (playHead && totalMm > 0.1f) {
+      kotlinx.coroutines.delay(24L)
+      val dPct = (1.6f / totalMm).coerceIn(0.002f, 0.025f)
+      stepPct = if (stepPct >= 0.998f) 0.005f else (stepPct + dPct).coerceAtMost(1f)
+    }
+  }
   var posX by remember { mutableFloatStateOf(90f) }
   var posY by remember { mutableFloatStateOf(90f) }
   var supOn by remember { mutableStateOf(false) }
@@ -242,6 +262,38 @@ fun SlicerWindow(onClose: () -> Unit) {
             val col = when (kinds.getOrNull(idx)) { "S" -> Color(0xFF4ADE80); "O" -> Color(0xFFF87171); "I" -> DkAmb; "W" -> DkCyn; else -> DkMut.copy(0.3f) }
             drawLine(col, Offset(p0x, p0y), Offset(p1x, p1y), if (kinds.getOrNull(idx) == "T") 0.8f else 2f)
           }
+          if (segs.isNotEmpty() && totalMm > 0.05f) {
+            val targetMm = (totalMm * stepPct).coerceIn(0f, totalMm)
+            var hIdx = 0
+            while (hIdx < segLens.lastIndex && segLens[hIdx] < targetMm) hIdx++
+            val prevMm = if (hIdx == 0) 0f else segLens[hIdx - 1]
+            val segMm = (segLens[hIdx] - prevMm).coerceAtLeast(0.01f)
+            val frac = ((targetMm - prevMm) / segMm).coerceIn(0f, 1f)
+            val hs = segs[hIdx]
+            val mx = hs[0] + (hs[2] - hs[0]) * frac
+            val my = hs[1] + (hs[3] - hs[1]) * frac
+            val hz = if (view3d && hs.size > 4) hs[4] else 0f
+            val ha = mx - 90f
+            val hb = my - 90f
+            val hx = ox + side * 0.5f + (ha * cy - hb * sy) * k
+            val hy = oy + side * 0.5f + ((ha * sy + hb * cy) * sp - hz * cp) * k
+            val railY = hy - 14.dp.toPx()
+            drawLine(Color(0xFF9BA5B0).copy(0.65f), Offset(ox, railY), Offset(ox + side, railY), 4.dp.toPx())
+            drawLine(Color(0xFFE2E8F0).copy(0.55f), Offset(ox, railY - 1.dp.toPx()), Offset(ox + side, railY - 1.dp.toPx()), 1.dp.toPx())
+            val cw = 18.dp.toPx()
+            val ch = 20.dp.toPx()
+            drawRect(Color(0xFFD6DCE2), Offset(hx - cw * 0.5f, hy - ch - 3.dp.toPx()), androidx.compose.ui.geometry.Size(cw, ch))
+            drawRect(Color(0xFF232931), Offset(hx - cw * 0.34f, hy - ch + 1.dp.toPx()), androidx.compose.ui.geometry.Size(cw * 0.68f, ch * 0.58f))
+            drawCircle(DkCyn, 1.8.dp.toPx(), Offset(hx, hy - ch * 0.56f))
+            val tip = Path().apply {
+              moveTo(hx - 3.dp.toPx(), hy - 3.dp.toPx())
+              lineTo(hx + 3.dp.toPx(), hy - 3.dp.toPx())
+              lineTo(hx, hy)
+              close()
+            }
+            drawPath(tip, DkAmb)
+            drawCircle(Color.White, 1.4.dp.toPx(), Offset(hx, hy))
+          }
         }
       }
         if (isLand) {
@@ -276,6 +328,7 @@ fun SlicerWindow(onClose: () -> Unit) {
         colors = SliderDefaults.colors(thumbColor = DkAmb, activeTrackColor = DkCyn, inactiveTrackColor = DkWell))
       if (brkTxt.isNotEmpty()) Text(brkTxt, color = DkAmb, fontFamily = Mono, fontSize = 7.sp)
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        DeckKey(if (playHead) "ПАУЗА" else "ПУСК", Modifier.weight(1f), if (playHead) DkAmb else DkCyn) { playHead = !playHead }
         DeckKey(if (view3d) "3D" else "2D", Modifier.weight(1f)) { view3d = !view3d; loadLayer(curLay) }
         DeckKey("СТ", Modifier.weight(1f), if (showW) DkCyn else DkBrd) { showW = !showW }
         DeckKey("ЗАП", Modifier.weight(1f), if (showI) DkAmb else DkBrd) { showI = !showI }
