@@ -80,7 +80,7 @@ private fun DeckStatusBanner(sel: String, st: String, text: String, progress: Fl
     Box(Modifier.width(18.dp).fillMaxHeight().background(Color(0xFFD5DCE2)), Alignment.Center) {
       Text("AT // ${sel}_32", color = Color(0xFF0B1014), fontFamily = Mono, fontSize = 5.5.sp,
         fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-        modifier = Modifier.graphicsLayer { rotationZ = -90f })
+        modifier = Modifier.requiredWidth(56.dp).graphicsLayer { rotationZ = -90f })
     }
     Box(Modifier.weight(1f).padding(8.dp, 6.dp)) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -233,52 +233,23 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
       }
       val midCard: @Composable ColumnScope.() -> Unit = {
         val av = d.avBmp
-        val avH = if (isLand) 92.dp else 124.dp
-        val avMod = Modifier.fillMaxWidth().height(avH)
-          .border(1.dp, DkCyn)
+        val avMod = Modifier.size(88.dp).border(1.dp, DkCyn)
         if (av != null) {
-          Image(av.asImageBitmap(), null, avMod,
-            contentScale = ContentScale.Crop)
+          Image(av.asImageBitmap(), null, avMod, contentScale = ContentScale.Crop)
         } else {
           Box(avMod.background(DkWell), Alignment.Center) {
-            Text("HOLO", color = DkCyn, fontFamily = Mono,
-              fontSize = 8.sp)
+            Text("HOLO", color = DkCyn, fontFamily = Mono, fontSize = 7.sp)
           }
         }
-        Text("HOLO CAPTURE // LINK ACTIVE", color = DkCyn,
-          fontFamily = Mono, fontSize = 5.5.sp, maxLines = 1,
-          modifier = Modifier.fillMaxWidth()
-            .background(Color(0xFF0E141A)).padding(4.dp, 1.5.dp))
         RetroRadioEq(
           active = d.vDown || d.st.contains("ГОВОРИТ"),
           level = d.rms,
-          tickerText = if (d.vDown) d.prompt
-            else d.reply.ifBlank { d.selLlm },
+          tickerText = if (d.vDown) d.prompt else d.reply.ifBlank { d.selLlm },
           roleTag = if (d.vDown) "LIVE // USER" else "LINK // AGENT",
-          modifier = Modifier.fillMaxWidth()
-            .height(if (isLand) 56.dp else 64.dp)
+          modifier = Modifier.width(88.dp).height(62.dp)
         )
         DeckKey(if (d.vDown) "СЛУШАЮ..." else "ГОЛОС",
-          Modifier.fillMaxWidth(), DkAmb, DkAmb) {
-          d.vDown = !d.vDown
-        }
-        Row(
-          Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-          Text("NODE-$sel", color = DkAmb, fontFamily = Mono, fontSize = 6.5.sp)
-          Text(shortNames[sel] ?: "SYS", color = DkCyn, fontFamily = Mono, fontSize = 6.5.sp)
-        }
-        Text("SLOT-$sel", color = DkAmb, fontFamily = Mono,
-          fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
-          Text("$sel / 09", color = DkTxt, fontFamily = Mono, fontSize = 6.sp,
-            modifier = Modifier.weight(1f).border(1.dp, DkBrd).padding(4.dp, 2.dp))
-          Text(if (d.vDown) "TX LIVE" else "RX IDLE", color = DkCyn,
-            fontFamily = Mono, fontSize = 6.sp,
-            modifier = Modifier.weight(1f).border(1.dp, DkCyn.copy(0.6f)).padding(4.dp, 2.dp))
-        }
-        DeckBarStrip(DkAmb)
+          Modifier.width(88.dp), DkAmb, DkAmb) { d.vDown = !d.vDown }
       }
       val dosGlitch = remember { androidx.compose.animation.core.Animatable(0f) }
       LaunchedEffect(sel) {
@@ -311,7 +282,27 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp)
           ) {
-            Text(nodeTitle, color = DkTxt, fontFamily = Mono, fontSize = 8.sp, maxLines = 1)
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+          val liveHint = when (sel) {
+            "01" -> "LLM: ${d.selLlm.ifBlank { "AUTO" }} · ${d.badge}"
+            "02" -> "TTS/CHAT: ${d.reply.ifBlank { "ОЖИДАНИЕ ВВОДА" }.take(34)}"
+            "03" -> "3D-BOB: .PIPE -> STL · ${d.st}"
+            "04" -> "IMG-SD: ГАЛЕРЕЯ И ГЕНЕРАЦИЯ"
+            "05" -> "AI-OUT: ЛОКАЛЬНЫЕ ФАЙЛЫ"
+            "06" -> "UI: ТЕМА И ПАРАМЕТРЫ ДЕКИ"
+            "07" -> "MODEL-HUB: ПОИСК HF"
+            "08" -> "WEB-DECK: РИДЕР"
+            else -> "TERMUX-SH: КОНСОЛЬ"
+          }
+          Text("[$sel] $nodeTitle", color = DkAmb, fontFamily = Mono,
+            fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            modifier = Modifier.weight(1f).padding(end = 6.dp))
+          Text(liveHint, color = DkCyn, fontFamily = Mono, fontSize = 6.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 136.dp).padding(end = 6.dp))
+          Text("СЛАЙД ↗", color = DkCyn, fontFamily = Mono, fontSize = 6.5.sp,
+            modifier = Modifier.border(1.dp, DkCyn.copy(0.75f))
+              .clickable { DeckHubNav.slideId = sel }
+              .padding(horizontal = 4.dp, vertical = 1.dp))
+        }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
               Column(
                 Modifier.weight(1f).background(Color(0xFF0E141A))
@@ -337,7 +328,6 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
                     .border(1.dp, DkAmb).padding(4.dp))
               }
             }
-            DeckStatusBanner(sel, d.st, d.reply.ifBlank { "КАНАЛ ГОТОВ..." }, if (d.vDown) 0.72f else 0.18f)
           }
           if (dg > 0.03f) {
             Canvas(Modifier.matchParentSize()) {
@@ -374,44 +364,66 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         ) {
           CutFrame(
             DkAmb,
-            Modifier.weight(1.05f).fillMaxHeight(0.92f).graphicsLayer {
-              rotationY = 18f * openP
-              cameraDistance = 16f * density
+            Modifier.weight(0.92f).fillMaxHeight(0.94f).graphicsLayer {
+              rotationY = 20f * openP
+              cameraDistance = 13f * density
             },
             dirList
           )
-          CutFrame(DkCyn, Modifier.width(166.dp).fillMaxHeight(0.94f),
-            midCard)
-          CutFrame(
-            DkAmb,
-            Modifier.weight(1.1f).fillMaxHeight(0.86f).graphicsLayer {
-              rotationY = -18f * openP
-              cameraDistance = 16f * density
-            },
-            dossierCard
-          )
+          Column(
+            Modifier.weight(1.38f).fillMaxHeight(0.94f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+          ) {
+            Row(
+              Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalAlignment = Alignment.Top
+            ) {
+              CutFrame(DkCyn, Modifier.width(102.dp), midCard)
+              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("SYS // $sel · ${d.st.take(10)}", color = DkCyn,
+                  fontFamily = Mono, fontSize = 6.sp, maxLines = 1)
+                DeckStatusBanner(sel, d.st, d.reply.ifBlank { "КАНАЛ ГОТОВ..." },
+                  if (d.vDown) 0.72f else 0.18f)
+              }
+            }
+            CutFrame(
+              DkAmb,
+              Modifier.fillMaxWidth().weight(1f).graphicsLayer {
+                rotationY = -14f * openP
+                cameraDistance = 13f * density
+              },
+              dossierCard
+            )
+          }
         }
       } else {
         Row(
-          Modifier.fillMaxWidth().height(236.dp),
-          horizontalArrangement = Arrangement.spacedBy(6.dp)
+          Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.Top
         ) {
-          CutFrame(
-            DkAmb,
-            Modifier.weight(1f).fillMaxHeight().graphicsLayer {
-              rotationY = 12f * openP
-              cameraDistance = 16f * density
-            },
-            dirList
-          )
-          CutFrame(DkCyn, Modifier.width(172.dp).fillMaxHeight(),
-            midCard)
+          CutFrame(DkCyn, Modifier.width(102.dp), midCard)
+          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("SYS // $sel · ${d.st.take(10)}", color = DkCyn,
+              fontFamily = Mono, fontSize = 6.sp, maxLines = 1)
+            DeckStatusBanner(sel, d.st, d.reply.ifBlank { "КАНАЛ ГОТОВ..." },
+              if (d.vDown) 0.72f else 0.18f)
+          }
         }
         CutFrame(
           DkAmb,
+          Modifier.fillMaxWidth().height(176.dp).graphicsLayer {
+            rotationX = 5f * openP
+            cameraDistance = 14f * density
+          },
+          dirList
+        )
+        CutFrame(
+          DkAmb,
           Modifier.fillMaxWidth().weight(1f).graphicsLayer {
-            rotationX = 7f * openP
-            cameraDistance = 16f * density
+            rotationX = 6f * openP
+            cameraDistance = 14f * density
           },
           dossierCard
         )
