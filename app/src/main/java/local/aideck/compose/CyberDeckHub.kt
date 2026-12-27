@@ -104,12 +104,118 @@ private fun DeckStatusBanner(sel: String, st: String, text: String, progress: Fl
   }
 }
 @Composable
+private fun DeckFreeWindow(
+  id: String,
+  sp: android.content.SharedPreferences,
+  isLand: Boolean,
+  locked: Boolean,
+  resetTick: Int,
+  defX: Float,
+  defY: Float,
+  defW: Float,
+  defH: Float,
+  areaW: androidx.compose.ui.unit.Dp,
+  areaH: androidx.compose.ui.unit.Dp,
+  accent: Color,
+  rotY: Float = 0f,
+  content: @Composable ColumnScope.() -> Unit
+) {
+  val pfx = "fw_${if (isLand) "L" else "P"}_${id}_"
+  var fx by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}x", defX)) }
+  var fy by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}y", defY)) }
+  var fw by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}w", defW)) }
+  var fh by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}h", defH)) }
+  fun save() {
+    val sx = (kotlin.math.round(fx * 50f) / 50f).coerceIn(0f, (1f - fw).coerceAtLeast(0f))
+    val sy = (kotlin.math.round(fy * 50f) / 50f).coerceIn(0f, (1f - fh).coerceAtLeast(0f))
+    val sw = (kotlin.math.round(fw * 50f) / 50f).coerceIn(0.16f, 1f)
+    val sh = (kotlin.math.round(fh * 50f) / 50f).coerceIn(0.12f, 1f)
+    fx = sx; fy = sy; fw = sw; fh = sh
+    sp.edit().putFloat("${pfx}x", sx).putFloat("${pfx}y", sy)
+      .putFloat("${pfx}w", sw).putFloat("${pfx}h", sh).apply()
+  }
+  val wPx = with(androidx.compose.ui.platform.LocalDensity.current) { areaW.toPx().coerceAtLeast(1f) }
+  val hPx = with(androidx.compose.ui.platform.LocalDensity.current) { areaH.toPx().coerceAtLeast(1f) }
+  Box(
+    Modifier
+      .offset(x = areaW * fx, y = areaH * fy)
+      .size(width = areaW * fw, height = areaH * fh)
+      .graphicsLayer {
+        rotationY = rotY
+        cameraDistance = 12f * density
+      }
+      .then(
+        if (locked) Modifier else Modifier.pointerInput(pfx, locked) {
+          androidx.compose.foundation.gestures.detectDragGestures(
+            onDragEnd = { save() },
+            onDrag = { ch, drag ->
+              ch.consume()
+              fx = (fx + drag.x / wPx).coerceIn(0f, (1f - fw).coerceAtLeast(0f))
+              fy = (fy + drag.y / hPx).coerceIn(0f, (1f - fh).coerceAtLeast(0f))
+            }
+          )
+        }
+      )
+  ) {
+    CutFrame(if (locked) accent else DkCyn, Modifier.fillMaxSize(), content)
+    if (!locked) {
+      Text(
+        "${(fx * 100).toInt()},${(fy * 100).toInt()} ${(fw * 100).toInt()}x${(fh * 100).toInt()}",
+        color = DkAmb,
+        fontFamily = Mono,
+        fontSize = 5.5.sp,
+        modifier = Modifier
+          .align(Alignment.BottomStart)
+          .background(Color(0xCC070A0E))
+          .padding(horizontal = 3.dp, vertical = 1.dp)
+      )
+            Text(
+        id.uppercase(),
+        color = Color(0xFF0A0E12),
+        fontFamily = Mono,
+        fontSize = 6.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+          .align(Alignment.TopEnd)
+          .background(DkCyn.copy(0.9f))
+          .padding(horizontal = 4.dp, vertical = 1.dp)
+      )
+      Box(
+        Modifier.align(Alignment.BottomEnd).size(20.dp)
+          .background(DkAmb.copy(0.85f))
+          .clickable {
+            fx = defX; fy = defY; fw = defW; fh = defH
+            sp.edit().remove("${pfx}x").remove("${pfx}y")
+              .remove("${pfx}w").remove("${pfx}h").apply()
+          }
+          .pointerInput(pfx, locked) {
+            androidx.compose.foundation.gestures.detectDragGestures(
+              onDragEnd = { save() },
+              onDrag = { ch, drag ->
+                ch.consume()
+                fw = (fw + drag.x / wPx).coerceIn(0.16f, 1f - fx)
+                fh = (fh + drag.y / hPx).coerceIn(0.12f, 1f - fy)
+              }
+            )
+          },
+        Alignment.Center
+      ) {
+        Text("◢", color = Color(0xFF0A0E12), fontFamily = Mono, fontSize = 8.sp)
+      }
+    }
+  }
+}
+
+@Composable
 fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
   var sel by remember { mutableStateOf(DeckHubNav.lastSel) }
   var entered by remember { mutableStateOf(false) }
   var exiting by remember { mutableStateOf(false) }
   var demoPreview by remember { mutableStateOf(false) }
   var lastSelAt by remember { mutableLongStateOf(0L) }
+  var winLocked by remember { mutableStateOf(d.sp.getBoolean("fw_locked", true)) }
+  var resetTick by remember { mutableIntStateOf(0) }
+  var fromScroll by remember { mutableStateOf(false) }
   LaunchedEffect(exiting) {
     if (exiting) {
       kotlinx.coroutines.delay(190L)
@@ -145,9 +251,8 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
   Box(Modifier.fillMaxSize()) {
     Box(
       Modifier.fillMaxSize()
-        .background(Color(0xFF070A0E))
+        .background(Color(0x2804080E))
         .dotGrid()
-        .cyberBackdropBlur(true)
         .graphicsLayer { alpha = 0.88f }
     )
     Box(Modifier.fillMaxSize().background(Color(0x4404070B)))
@@ -176,6 +281,16 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           modifier = Modifier.clickable { demoPreview = !demoPreview }
         )
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+          DeckKey(if (winLocked) "ПРАВКА ОКОН" else "ЗАКРЕПИТЬ", border = if (winLocked) DkBrd else DkAmb, textCol = if (winLocked) DkTxt else DkAmb) {
+            winLocked = !winLocked
+            d.sp.edit().putBoolean("fw_locked", winLocked).apply()
+          }
+          if (!winLocked) {
+            DeckKey("СБРОС", border = DkCyn, textCol = DkCyn) {
+              d.sp.edit().apply { d.sp.all.keys.filter { it.startsWith("fw_") && it != "fw_locked" }.forEach { remove(it) } }.apply()
+              resetTick += 1
+            }
+          }
           DeckKey("СЛАЙД $sel", border = DkCyn, textCol = DkCyn) {
             if (!exiting) {
               DeckHubNav.lastSel = sel
@@ -199,9 +314,10 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         val dirScroll = rememberScrollState()
         val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
         LaunchedEffect(selIdx) {
-          if (!dirScroll.isScrollInProgress) {
+          if (!dirScroll.isScrollInProgress && !fromScroll) {
             dirScroll.animateScrollTo(((selIdx - 2).coerceAtLeast(0) * stepPx).toInt())
           }
+          fromScroll = false
         }
         LaunchedEffect(dirScroll.isScrollInProgress) {
           if (!dirScroll.isScrollInProgress && stepPx > 1f) {
@@ -210,6 +326,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               .coerceIn(0, deckSlideOrder.lastIndex)
             val nextId = deckSlideOrder[snap]
             if (nextId != sel) {
+              fromScroll = true
               sel = nextId
               DeckHubNav.lastSel = nextId
               lastSelAt = android.os.SystemClock.uptimeMillis()
@@ -228,6 +345,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
             .verticalScroll(dirScroll).padding(top = 4.dp, bottom = 12.dp),
           verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
+          Spacer(Modifier.height(54.dp))
           deckSlideOrder.forEachIndexed { idx, id ->
             val act = sel == id
             val rowPos = (idx * stepPx - dirScroll.value) / stepPx.coerceAtLeast(1f)
@@ -239,13 +357,13 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
                 val sc = 1f - dist * 0.028f
                 scaleX = sc; scaleY = sc
                 alpha = (1f - dist * 0.12f).coerceIn(0.40f, 1f)
-                rotationX = ((rowPos - 1.5f) * -8.5f).coerceIn(-24f, 24f)
-                cameraDistance = 13f * density
+                rotationX = ((rowPos - 1.5f) * -13.5f).coerceIn(-34f, 34f)
+                cameraDistance = 9.5f * density
               }.background(if (act) DkAmb else Color(0xFF10151B))
                 .border(1.dp, if (act) DkAmb.copy(dirPulse) else DkBrd)
                 .clickable { val now = android.os.SystemClock.uptimeMillis()
                 if (sel == id && now - lastSelAt > 180L) DeckHubNav.slideId = id
-                else if (sel != id) { sel = id; DeckHubNav.lastSel = id; lastSelAt = now } }
+                else if (sel != id) { fromScroll = false; sel = id; DeckHubNav.lastSel = id; lastSelAt = now } }
                 .padding(4.dp, 2.5.dp),
               Arrangement.spacedBy(4.dp), Alignment.CenterVertically
             ) {
@@ -255,6 +373,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               if (act) Text("»", color = Color(0xFF0A0E12), fontFamily = Mono, fontSize = 7.sp)
             }
           }
+          Spacer(Modifier.height(54.dp))
         }
         Row(Modifier.fillMaxWidth(), Arrangement.End) {
           Text("ЗАКРЫТЬ", color = DkAmb, fontFamily = Mono, fontSize = 6.sp,
@@ -307,8 +426,9 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
           Column(
             Modifier.fillMaxSize().graphicsLayer {
-              translationX = pg * 7f
-              alpha = 1f - pg * 0.35f
+              translationX = pg * 10f
+              scaleX = 1f - pg * 0.20f
+              alpha = 1f - pg * 0.28f
             },
             verticalArrangement = Arrangement.spacedBy(5.dp)
           ) {
@@ -359,9 +479,13 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           if (pg > 0.03f) {
             Canvas(Modifier.matchParentSize()) {
               val dx = pg * 11.dp.toPx()
-              drawRect(DkCyn.copy(0.24f * pg),
-                androidx.compose.ui.geometry.Offset(-dx, size.height * 0.18f),
-                androidx.compose.ui.geometry.Size(size.width, size.height * 0.15f))
+              val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())
+              drawRect(Color(0xFFFF3B5C).copy(0.55f * pg),
+                androidx.compose.ui.geometry.Offset(-dx, 0f), size, style = stroke)
+              drawRect(DkCyn.copy(0.55f * pg),
+                androidx.compose.ui.geometry.Offset(dx, 0f), size, style = stroke)
+              drawRect(DkAmb.copy(0.42f * pg),
+                androidx.compose.ui.geometry.Offset(0f, -dx * 0.35f), size, style = stroke)
               drawRect(DkAmb.copy(0.26f * pg),
                 androidx.compose.ui.geometry.Offset(dx, size.height * 0.56f),
                 androidx.compose.ui.geometry.Size(size.width, size.height * 0.12f))
@@ -373,65 +497,53 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         }
       }
       BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-        val leftW = (maxWidth * if (isLand) 0.36f else 0.40f).coerceIn(118.dp, 260.dp)
-        val avBoxW = (maxWidth * if (isLand) 0.14f else 0.24f).coerceIn(88.dp, 106.dp)
-        val panelH = if (isLand) maxHeight * 0.84f else (maxHeight * 0.62f).coerceIn(270.dp, 420.dp)
-        Row(
-          Modifier.fillMaxWidth().height(panelH).align(Alignment.Center),
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          verticalAlignment = Alignment.Top
-        ) {
-          CutFrame(
-            DkAmb,
-            Modifier.width(leftW).fillMaxHeight().graphicsLayer {
-              rotationY = (if (isLand) 18f else 12f) * openP
-              cameraDistance = 13f * density
-            },
-            dirList
-          )
-          Column(
-            Modifier.weight(1f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-          ) {
-            Row(
-              Modifier.fillMaxWidth().height(184.dp),
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-              verticalAlignment = Alignment.Top
-            ) {
-              CutFrame(
-                DkCyn,
-                Modifier.width(avBoxW).fillMaxHeight().graphicsLayer {
-                  rotationY = -8f * openP
-                  rotationX = 4f * openP
-                  cameraDistance = 13f * density
-                },
-                midCard
-              )
-              if (isLand) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                  Text("SYS // $sel · ${d.st.take(10)}", color = DkCyn,
-                    fontFamily = Mono, fontSize = 6.sp, maxLines = 1)
-                  DeckStatusBanner(sel, if (demoPreview) "DEMO SYNC" else d.st,
-                    if (demoPreview) "МОДЕЛЬ .PIPE ГОТОВА // 42 МИН" else d.reply.ifBlank { "КАНАЛ ГОТОВ..." },
-                    if (demoPreview) 0.64f else if (d.vDown) 0.72f else 0.18f)
-                }
-              }
+        val aw = maxWidth
+        val ah = maxHeight
+        if (!winLocked) {
+          Canvas(Modifier.fillMaxSize()) {
+            val step = 10
+            for (i in 1 until step) {
+              val gx = size.width * (i / step.toFloat())
+              val gy = size.height * (i / step.toFloat())
+              val major = i == 5
+              val col = if (major) DkAmb.copy(0.28f) else DkCyn.copy(0.14f)
+              drawLine(col, androidx.compose.ui.geometry.Offset(gx, 0f),
+                androidx.compose.ui.geometry.Offset(gx, size.height), 1f)
+              drawLine(col, androidx.compose.ui.geometry.Offset(0f, gy),
+                androidx.compose.ui.geometry.Offset(size.width, gy), 1f)
             }
-            if (!isLand) {
-              DeckStatusBanner(sel, if (demoPreview) "DEMO SYNC" else d.st,
-                if (demoPreview) "МОДЕЛЬ .PIPE ГОТОВА // 42 МИН" else d.reply.ifBlank { "КАНАЛ ГОТОВ..." },
-                if (demoPreview) 0.64f else if (d.vDown) 0.72f else 0.18f)
-            }
-            CutFrame(
-              DkAmb,
-              Modifier.fillMaxWidth().heightIn(min = 92.dp, max = 148.dp).graphicsLayer {
-                rotationY = (if (isLand) -14f else -9f) * openP
-                cameraDistance = 13f * density
-              },
-              previewPane
-            )
           }
         }
+        DeckFreeWindow(
+          "dir", d.sp, isLand, winLocked, resetTick,
+          defX = 0.01f, defY = if (isLand) 0.04f else 0.34f,
+          defW = if (isLand) 0.36f else 0.98f, defH = if (isLand) 0.90f else 0.34f,
+          aw, ah, DkAmb, rotY = (if (isLand) 14f else 6f) * openP, content = dirList
+        )
+        DeckFreeWindow(
+          "av", d.sp, isLand, winLocked, resetTick,
+          defX = if (isLand) 0.39f else 0.01f, defY = if (isLand) 0.04f else 0.01f,
+          defW = if (isLand) 0.16f else 0.32f, defH = if (isLand) 0.50f else 0.31f,
+          aw, ah, DkCyn, rotY = -7f * openP, content = midCard
+        )
+        DeckFreeWindow(
+          "st", d.sp, isLand, winLocked, resetTick,
+          defX = if (isLand) 0.57f else 0.35f, defY = if (isLand) 0.04f else 0.01f,
+          defW = if (isLand) 0.42f else 0.64f, defH = if (isLand) 0.28f else 0.24f,
+          aw, ah, DkCyn, rotY = -9f * openP
+        ) {
+          Text("SYS // $sel · ${d.st.take(10)}", color = DkCyn,
+            fontFamily = Mono, fontSize = 6.sp, maxLines = 1)
+          DeckStatusBanner(sel, if (demoPreview) "DEMO SYNC" else d.st,
+            if (demoPreview) "МОДЕЛЬ .PIPE ГОТОВА // 42 МИН" else d.reply.ifBlank { "КАНАЛ ГОТОВ..." },
+            if (demoPreview) 0.64f else if (d.vDown) 0.72f else 0.18f)
+        }
+        DeckFreeWindow(
+          "pv", d.sp, isLand, winLocked, resetTick,
+          defX = if (isLand) 0.39f else 0.01f, defY = if (isLand) 0.56f else 0.70f,
+          defW = if (isLand) 0.60f else 0.98f, defH = if (isLand) 0.38f else 0.28f,
+          aw, ah, DkAmb, rotY = -10f * openP, content = previewPane
+        )
       }
     }
   }
@@ -454,7 +566,7 @@ fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClos
     if (id in d.folded) d.tog(id)
   }
   Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().background(Color(0xFF070A0E)).dotGrid().cyberBackdropBlur(true))
+    Box(Modifier.fillMaxSize().background(Color(0x2804080E)).dotGrid().cyberBackdropBlur(true))
     CyberOverlayWindow(
       title = deckSlideTitles[id] ?: "TAB $id",
       accent = if (id in listOf("03", "04", "05")) DkAmb else DkCyn,

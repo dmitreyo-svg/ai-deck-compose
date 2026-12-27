@@ -160,10 +160,9 @@ fun NativeDeckScreen() {
     CyberTabSlideHost(d, DeckHubNav.slideId, { DeckHubNav.slideId = it }, { DeckHubNav.slideId = "" })
     return
   }
-  if (DeckHubNav.overview) {
-    CyberOverviewPane(d) { DeckHubNav.overview = false }
-    return
-  }
+  val showOv = DeckHubNav.overview
+  Box(Modifier.fillMaxSize()) {
+  Box(Modifier.fillMaxSize().cyberBackdropBlur(showOv)) {
   var prevJobSt by remember { mutableStateOf(d.st) }
   LaunchedEffect(d.st) {
     val was = prevJobSt.uppercase()
@@ -301,6 +300,11 @@ fun NativeDeckScreen() {
         )
       }
     }
+  }
+  }
+  }
+  if (showOv) {
+    CyberOverviewPane(d) { DeckHubNav.overview = false }
   }
   }
 }
