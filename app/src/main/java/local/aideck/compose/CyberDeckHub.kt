@@ -58,78 +58,164 @@ private fun CutFrame(
 @Composable
 fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
   var sel by remember { mutableStateOf(DeckHubNav.lastSel) }
-  Column(
-    Modifier.fillMaxSize().background(Color(0xFF070A0E)).dotGrid()
-      .statusBarsPadding().navigationBarsPadding().padding(6.dp),
-    verticalArrangement = Arrangement.spacedBy(6.dp)
-  ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-      Text("▮▮ AI-DECK // DIRECTORY", color = DkAmb, fontFamily = Mono, fontSize = 9.sp)
-      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        DeckKey("ОТКР. $sel", border = DkCyn, textCol = DkCyn) { DeckHubNav.slideId = sel }
-        DeckKey("КЛАССИКА", border = DkAmb, textCol = DkAmb) { onClassic() }
+  var entered by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) { entered = true }
+  val openP by androidx.compose.animation.core
+    .animateFloatAsState(
+      targetValue = if (entered) 1f else 0f,
+      animationSpec = androidx.compose.animation.core
+        .spring(dampingRatio = 0.80f, stiffness = 300f),
+      label = "hub3dOpen"
+    )
+  val isLand = androidx.compose.ui.platform
+    .LocalConfiguration.current.orientation ==
+    android.content.res.Configuration.ORIENTATION_LANDSCAPE
+  Box(Modifier.fillMaxSize()) {
+    Box(
+      Modifier.fillMaxSize()
+        .background(Color(0xFF070A0E))
+        .dotGrid()
+        .cyberBackdropBlur(true)
+        .graphicsLayer {
+          val bg = 1.0f - 0.08f * openP
+          scaleX = bg; scaleY = bg; alpha = 0.48f
+        }
+    )
+    Box(Modifier.fillMaxSize().background(Color(0x8804070B)))
+    Column(
+      Modifier.fillMaxSize()
+        .statusBarsPadding().navigationBarsPadding()
+        .padding(8.dp)
+        .graphicsLayer {
+          val sc = 1.14f - 0.14f * openP
+          scaleX = sc; scaleY = sc
+          alpha = openP.coerceIn(0f, 1f)
+          cameraDistance = 18f * density
+        },
+      verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+      Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text("▮▮ 3D DIR", color = DkAmb, fontFamily = Mono,
+          fontSize = 9.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+          DeckKey("СЛАЙД $sel", border = DkCyn, textCol = DkCyn) {
+            DeckHubNav.lastSel = sel
+            DeckHubNav.slideId = sel
+          }
+          DeckKey("КЛАССИКА", border = DkAmb, textCol = DkAmb) {
+            onClassic()
+          }
+        }
       }
-    }
-    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      CutFrame(DkAmb, Modifier.weight(1.05f).fillMaxHeight()) {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          deckSlideOrder.forEach { id ->
-            val act = sel == id
-            Row(
-              Modifier.fillMaxWidth()
-                .background(if (act) DkAmb.copy(alpha = 0.22f) else Color(0xFF10151B))
-                .border(1.dp, if (act) DkAmb else DkBrd)
-                .clickable { sel = id; DeckHubNav.lastSel = id; DeckHubNav.slideId = id }
-                .padding(horizontal = 5.dp, vertical = 4.dp),
-              horizontalArrangement = Arrangement.spacedBy(5.dp),
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              DeckTabIcon(id, if (act) DkAmb else DkCyn)
-              Text(deckSlideTitles[id] ?: id, color = if (act) DkAmb else DkTxt, fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
+      val dirW = if (isLand) 1.05f else 1f
+      val midW = if (isLand) 196.dp else 172.dp
+      Row(
+        Modifier.fillMaxWidth()
+          .let { if (isLand) it.weight(1f) else it.height(238.dp) },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        CutFrame(
+          DkAmb,
+          Modifier.weight(dirW).fillMaxHeight().graphicsLayer {
+            rotationY = (if (isLand) 18f else 14f) * openP
+            translationX = -24f * (1f - openP)
+            cameraDistance = 16f * density
+          }
+        ) {
+          Text("DIR // 01–09", color = DkAmb, fontFamily = Mono,
+            fontSize = 7.sp)
+          Column(
+            Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+          ) {
+            deckSlideOrder.forEach { id ->
+              val act = sel == id
+              val bg = if (act) DkAmb.copy(0.24f) else Color(0xFF10151B)
+              val lbl = if (isLand) (deckSlideTitles[id] ?: id) else id
+              Row(
+                Modifier.fillMaxWidth().background(bg)
+                  .border(1.dp, if (act) DkAmb else DkBrd)
+                  .clickable {
+                    sel = id
+                    DeckHubNav.lastSel = id
+                    DeckHubNav.slideId = id
+                  }
+                  .padding(horizontal = 4.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                DeckTabIcon(id, if (act) DkAmb else DkCyn)
+                Text(lbl, color = if (act) DkAmb else DkTxt,
+                  fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
+              }
             }
           }
         }
-      }
-      CutFrame(DkCyn, Modifier.weight(0.95f).fillMaxHeight()) {
-        val av = d.avBmp
-        if (av != null) {
-          Image(av.asImageBitmap(), null, Modifier.fillMaxWidth().weight(1f).border(1.dp, DkCyn), contentScale = ContentScale.Crop)
-        } else {
-          Box(Modifier.fillMaxWidth().weight(1f).background(DkWell).border(1.dp, DkCyn), contentAlignment = Alignment.Center) {
-            Text("AVATAR", color = DkCyn, fontFamily = Mono, fontSize = 8.sp)
+        CutFrame(DkCyn, Modifier.width(midW).fillMaxHeight()) {
+          val av = d.avBmp
+          val avMod = Modifier.fillMaxWidth().height(126.dp)
+            .border(1.dp, DkCyn)
+          if (av != null) {
+            Image(av.asImageBitmap(), null, avMod,
+              contentScale = ContentScale.Crop)
+          } else {
+            Box(avMod.background(DkWell), Alignment.Center) {
+              Text("HOLO", color = DkCyn, fontFamily = Mono,
+                fontSize = 8.sp)
+            }
+          }
+          RetroRadioEq(
+            active = d.vDown || d.st.contains("ГОВОРИТ"),
+            level = d.rms,
+            tickerText = if (d.vDown) d.prompt
+              else d.reply.ifBlank { d.selLlm },
+            roleTag = if (d.vDown) "LIVE // USER" else "LINK // AGENT",
+            modifier = Modifier.fillMaxWidth().height(64.dp)
+          )
+          DeckKey(if (d.vDown) "СЛУШАЮ..." else "ГОЛОС",
+            Modifier.fillMaxWidth(), DkAmb, DkAmb) {
+            d.vDown = !d.vDown
           }
         }
-        RetroRadioEq(
-          active = d.vDown || d.st.contains("ГОВОРИТ"),
-          level = d.rms,
-          tickerText = if (d.vDown) d.prompt else d.reply.ifBlank { d.selLlm },
-          roleTag = if (d.vDown) "LIVE // USER" else "LINK // AGENT",
-          modifier = Modifier.fillMaxWidth().height(54.dp)
-        )
-        DeckKey(if (d.vDown) "СЛУШАЮ..." else "ГОЛОС", Modifier.fillMaxWidth(), DkAmb, DkAmb) {
-          d.vDown = !d.vDown
-        }
       }
-      CutFrame(DkAmb, Modifier.weight(1.1f).fillMaxHeight()) {
-        Text("TRANSCRIPT // ${d.st}", color = DkAmb, fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      CutFrame(
+        DkAmb,
+        Modifier.fillMaxWidth().weight(1f).graphicsLayer {
+          rotationX = (if (isLand) 0f else 8f) * openP
+          rotationY = (if (isLand) -14f else 0f) * openP
+          translationY = 18f * (1f - openP)
+          cameraDistance = 16f * density
+        }
+      ) {
+        Text("DOSSIER // $sel · ${d.st}", color = DkAmb,
+          fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
+        Column(
+          Modifier.fillMaxWidth().weight(1f)
+            .verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
           if (d.prompt.isNotBlank()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-              Text(
-                d.prompt, color = DkAmb, fontFamily = Mono, fontSize = 8.sp,
+            Row(Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.End) {
+              Text(d.prompt, color = DkAmb, fontFamily = Mono,
+                fontSize = 8.sp,
                 modifier = Modifier.fillMaxWidth(0.86f)
-                  .background(DkAmb.copy(alpha = 0.10f))
-                  .border(1.dp, DkAmb).padding(5.dp)
-              )
+                  .background(DkAmb.copy(0.12f))
+                  .border(1.dp, DkAmb).padding(5.dp))
             }
           }
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-            Text(
-              d.reply.ifBlank { "КАНАЛ ГОТОВ..." }, color = DkCyn, fontFamily = Mono, fontSize = 8.sp,
+          Row(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Start) {
+            Text(d.reply.ifBlank { "КАНАЛ ГОТОВ // 01–09" },
+              color = DkCyn, fontFamily = Mono, fontSize = 8.sp,
               modifier = Modifier.fillMaxWidth(0.88f)
-                .background(DkCyn.copy(alpha = 0.08f))
-                .border(1.dp, DkCyn.copy(alpha = 0.65f)).padding(5.dp)
-            )
+                .background(DkCyn.copy(0.09f))
+                .border(1.dp, DkCyn.copy(0.7f)).padding(5.dp))
           }
         }
       }
