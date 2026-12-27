@@ -208,7 +208,28 @@ fun NativeDeckScreen() {
       .background(DkBg)
       .navigationBarsPadding()
       .imePadding()
-      .dotGrid().pointerInput(Unit) { detectTransformGestures { _, _, zoom, _ -> if (zoom < 0.86f) DeckHubNav.overview = true else if (zoom > 1.14f) DeckHubNav.overview = false } }.verticalScroll(rememberScrollState())
+      .dotGrid().pointerInput(Unit) {
+        awaitPointerEventScope {
+          var prevDist = 0f
+          while (true) {
+            val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            val pts = ev.changes.filter { it.pressed }
+            if (pts.size >= 2) {
+              val dx = pts[0].position.x - pts[1].position.x
+              val dy = pts[0].position.y - pts[1].position.y
+              val dist = kotlin.math.hypot(dx, dy)
+              if (prevDist > 10f && dist > 10f) {
+                val ratio = dist / prevDist
+                if (ratio < 0.90f) DeckHubNav.overview = true
+                else if (ratio > 1.12f) DeckHubNav.overview = false
+              }
+              prevDist = dist
+            } else {
+              prevDist = 0f
+            }
+          }
+        }
+      }.verticalScroll(rememberScrollState())
       .padding(8.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp)
   ) {

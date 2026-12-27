@@ -170,7 +170,7 @@ fun SlicerWindow(onClose: () -> Unit) {
     }
     Text(info, color = DkAmb, fontFamily = Mono, fontSize = 9.sp, maxLines = 1)
     if (tab != "cfg") {
-      Box(Modifier.fillMaxWidth().weight(if (isLand) 1.35f else 1f).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim)) {
+      Box(if (isLand) Modifier.fillMaxHeight().aspectRatio(1f).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim) else Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim)) {
         Canvas(
           Modifier.fillMaxSize().pointerInput(view3d) {
             if (view3d) detectDragGestures { ch, d ->

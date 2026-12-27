@@ -276,7 +276,7 @@ fun EqPanel(
   roleTag: String = ""
 ) {
   Column(
-    Modifier.width(92.dp).height(132.dp)
+    Modifier.width(126.dp).height(132.dp)
       .background(DkPan, cutShape(10f))
       .border(1.dp, if (active) DkAmb else DkBrd, cutShape(10f))
       .drawBehind {
@@ -311,7 +311,7 @@ fun EqPanel(
       level = rms,
       tickerText = tickerText.ifBlank { modelTag },
       roleTag = autoRole,
-      modifier = Modifier.fillMaxWidth().height(64.dp)
+      modifier = Modifier.fillMaxWidth().height(76.dp)
     )
     DeckKey(
       "СТОП", Modifier.fillMaxWidth().height(23.dp),
