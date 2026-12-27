@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.*
 object DeckHubNav {
   var overview by mutableStateOf(false)
   var slideId by mutableStateOf("")
+  var lastSel by mutableStateOf("02")
 }
 
 val deckSlideOrder = listOf("01", "02", "03", "04", "05", "06", "07", "08", "09")
@@ -56,7 +57,7 @@ private fun CutFrame(
 
 @Composable
 fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
-  var sel by remember { mutableStateOf("02") }
+  var sel by remember { mutableStateOf(DeckHubNav.lastSel) }
   Column(
     Modifier.fillMaxSize().background(Color(0xFF070A0E)).dotGrid()
       .statusBarsPadding().navigationBarsPadding().padding(6.dp),
@@ -78,7 +79,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               Modifier.fillMaxWidth()
                 .background(if (act) DkAmb.copy(alpha = 0.22f) else Color(0xFF10151B))
                 .border(1.dp, if (act) DkAmb else DkBrd)
-                .clickable { sel = id; DeckHubNav.slideId = id }
+                .clickable { sel = id; DeckHubNav.lastSel = id; DeckHubNav.slideId = id }
                 .padding(horizontal = 5.dp, vertical = 4.dp),
               horizontalArrangement = Arrangement.spacedBy(5.dp),
               verticalAlignment = Alignment.CenterVertically
@@ -141,6 +142,7 @@ fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClos
   var drag by remember { mutableFloatStateOf(0f) }
   val curIdx = deckSlideOrder.indexOf(id).coerceAtLeast(0)
   LaunchedEffect(id) {
+    DeckHubNav.lastSel = id
     if (id in d.folded) d.tog(id)
   }
   Box(Modifier.fillMaxSize()) {
@@ -151,10 +153,29 @@ fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClos
       onClose = onClose
     ) {
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        DeckKey("←", border = DkBrd, textCol = DkCyn) {
-          onPick(deckSlideOrder[(curIdx - 1 + deckSlideOrder.size) % deckSlideOrder.size])
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+          DeckKey("←", border = DkBrd, textCol = DkCyn) {
+            onPick(deckSlideOrder[(curIdx - 1 + deckSlideOrder.size) % deckSlideOrder.size])
+          }
+          DeckKey("ОБЗОР", border = DkCyn, textCol = DkCyn) {
+            DeckHubNav.slideId = ""
+            DeckHubNav.overview = true
+          }
         }
-        Text("СЛАЙД $id / 09", color = DkAmb, fontFamily = Mono, fontSize = 8.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text("СЛАЙД $id / 09", color = DkAmb, fontFamily = Mono, fontSize = 8.sp)
+          if (id == "03") {
+            DeckKey("СЛАЙСЕР ↗", border = DkAmb, textCol = DkAmb) {
+              DeckHubNav.slideId = ""
+              SlicerNav.open = true
+            }
+          } else if (id == "08") {
+            DeckKey("РИДЕР ↗", border = DkCyn, textCol = DkCyn) {
+              DeckHubNav.slideId = ""
+              WebNav.open = true
+            }
+          }
+        }
         DeckKey("→", border = DkBrd, textCol = DkCyn) {
           onPick(deckSlideOrder[(curIdx + 1) % deckSlideOrder.size])
         }

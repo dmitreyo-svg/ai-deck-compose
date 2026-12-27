@@ -72,8 +72,17 @@ fun SdGalleryBlock(d: DeckState) {
   val fPrefs = LocalContext.current.getSharedPreferences("sd_folders", 0)
   var selFolder by remember { mutableStateOf("all") }
   var customFolders by remember { mutableStateOf((fPrefs.getString("list", "") ?: "").split("|").filter { it.isNotBlank() }) }
-  val fCounts = remember { mapOf("all" to 0, "avatar" to 0, "chat" to 0, "ref" to 0) }
-  SdFoldersGrid(fCounts, customFolders, selFolder, { selFolder = it }) { nm ->
+  val imgFiles = d.files.filter {
+    val lo = it.lowercase()
+    lo.endsWith(".png") || lo.endsWith(".jpg") || lo.endsWith(".jpeg") || lo.endsWith(".webp")
+  }
+  val fCounts = mapOf(
+    "all" to imgFiles.size,
+    "avatar" to imgFiles.count { it.lowercase().contains("av") },
+    "chat" to imgFiles.count { it.lowercase().contains("chat") },
+    "ref" to imgFiles.count { it.lowercase().contains("ref") }
+  )
+  SdFoldersGrid(fCounts, customFolders, selFolder, { selFolder = it; cat = it.removePrefix("c:") }) { nm ->
     val nx = (customFolders + nm).distinct()
     customFolders = nx
     fPrefs.edit().putString("list", nx.joinToString("|")).apply()

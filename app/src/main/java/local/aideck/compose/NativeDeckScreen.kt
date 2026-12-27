@@ -178,6 +178,16 @@ fun NativeDeckScreen() {
     }
     prevJobSt = d.st
   }
+  androidx.activity.compose.BackHandler(
+    enabled = DeckHubNav.slideId.isNotEmpty() || DeckHubNav.overview || WebNav.open || SlicerNav.open
+  ) {
+    when {
+      DeckHubNav.slideId.isNotEmpty() -> DeckHubNav.slideId = ""
+      DeckHubNav.overview -> DeckHubNav.overview = false
+      WebNav.open -> WebNav.open = false
+      SlicerNav.open -> SlicerNav.open = false
+    }
+  }
   val winIdx = if (WebNav.open) 2 else if (SlicerNav.open) 1 else 0
   if (winIdx > 0) {
     Box(Modifier.fillMaxSize()) {

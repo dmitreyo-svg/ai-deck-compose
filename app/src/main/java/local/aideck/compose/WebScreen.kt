@@ -26,6 +26,9 @@ fun openCustomTab(ctx: android.content.Context, rawUrl: String) {
     putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
     putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF0A0C0E.toInt())
     putExtra("android.support.customtabs.extra.EXTRA_ENABLE_INSTANT_APPS", true)
+    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+    addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
     putExtras(Bundle())
   }
   runCatching { ctx.startActivity(i) }
@@ -87,6 +90,11 @@ fun WebWindow(d: DeckState, onClose: () -> Unit) {
       DeckKey("СЛ.", Modifier.weight(0.55f), DkCyn, DkCyn) { WebNav.open = false; SlicerNav.open = true }
       DeckKey("←") { back.lastOrNull()?.let { back = back.dropLast(1); loadPage(it, false) } }
       DeckKey("↻") { loadPage(WebNav.url, false) }
+      DeckKey("КОП.") {
+        val cm = d.ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("url", WebNav.url))
+        st = "URL СКОПИРОВАН"
+      }
       DeckKey("БРАУЗЕР ↗", Modifier.weight(1f), DkAmb, DkAmb) {
         val u = WebNav.url.trim()
         val full = if (u.startsWith("http")) u else "https://google.com" + "/search?q=" + URLEncoder.encode(u, "UTF-8")

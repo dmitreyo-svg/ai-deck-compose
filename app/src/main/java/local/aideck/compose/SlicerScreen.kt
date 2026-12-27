@@ -76,6 +76,14 @@ fun SlicerWindow(onClose: () -> Unit) {
       if (dims != null) { bedSx = dims.first.coerceAtLeast(1f); bedSy = dims.second.coerceAtLeast(1f) }
     }
   }
+  val keepView = androidx.compose.ui.platform.LocalView.current
+  DisposableEffect(keepView) {
+    val win = (keepView.context as? android.app.Activity)?.window
+    win?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    onDispose {
+      win?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+  }
   LaunchedEffect(Unit) {
     stlList = withContext(Dispatchers.IO) {
       val a = NativeApi.get("/api/files", 5000)?.optJSONArray("files")
@@ -170,7 +178,12 @@ fun SlicerWindow(onClose: () -> Unit) {
     }
     Text(info, color = DkAmb, fontFamily = Mono, fontSize = 9.sp, maxLines = 1)
     if (tab != "cfg") {
-      Box(if (isLand) Modifier.fillMaxWidth().height(156.dp).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim) else Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim)) {
+      Row(
+        Modifier.fillMaxWidth().let { if (isLand) it else it.weight(1f) },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Box(if (isLand) Modifier.width(168.dp).height(168.dp).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim) else Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0E1216)).border(1.dp, DkAmbDim)) {
         Canvas(
           Modifier.fillMaxSize().pointerInput(view3d) {
             if (view3d) detectDragGestures { ch, d ->
@@ -228,6 +241,27 @@ fun SlicerWindow(onClose: () -> Unit) {
             val p1y = oy + side * 0.5f + ((a1 * sy + b1 * cy) * sp - z0 * cp) * k
             val col = when (kinds.getOrNull(idx)) { "S" -> Color(0xFF4ADE80); "O" -> Color(0xFFF87171); "I" -> DkAmb; "W" -> DkCyn; else -> DkMut.copy(0.3f) }
             drawLine(col, Offset(p0x, p0y), Offset(p1x, p1y), if (kinds.getOrNull(idx) == "T") 0.8f else 2f)
+          }
+        }
+      }
+        if (isLand) {
+          Column(
+            Modifier.weight(1f).height(168.dp)
+              .background(Color(0xFF0E1216))
+              .border(1.dp, DkBrd).padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+          ) {
+            Text(info, color = DkAmb, fontFamily = Mono, fontSize = 8.sp, maxLines = 2)
+            if (brkTxt.isNotEmpty()) Text(brkTxt, color = DkCyn, fontFamily = Mono, fontSize = 7.sp, maxLines = 2)
+            DeckKey(if (view3d) "РЕЖИМ: 3D" else "РЕЖИМ: 2D", Modifier.fillMaxWidth()) {
+              view3d = !view3d; loadLayer(curLay)
+            }
+            DeckKey("ПОДДЕРЖКИ: ${if (supOn) "ВКЛ" else "ВЫКЛ"}", Modifier.fillMaxWidth()) {
+              supOn = !supOn
+            }
+            DeckKey("СДВИГ X:${posX.toInt()} Y:${posY.toInt()}", Modifier.fillMaxWidth()) {
+              posX = if (posX < 90f) 90f else if (posX < 120f) 120f else 60f
+            }
           }
         }
       }
