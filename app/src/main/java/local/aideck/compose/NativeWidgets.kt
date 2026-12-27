@@ -179,6 +179,15 @@ fun DeckSection(
         val secId = Regex("0[1-9]").find(head)?.value ?: "09"
         DeckTabIcon(secId, if (secId in listOf("03", "04")) DkAmb else DkCyn)
         Spacer(Modifier.width(5.dp))
+        val winId = Regex("(?<!\\d)(0[1-9])(?!\\d)").find(head)?.groupValues?.get(1)
+        if (winId != null) {
+          DeckKey("ОКНО", border = DkCyn, textCol = DkCyn) {
+            DeckHubNav.overview = false
+            DeckHubNav.lastSel = winId
+            DeckHubNav.slideId = winId
+          }
+          Spacer(Modifier.width(6.dp))
+        }
         Text(
           titleCol,
           modifier = Modifier.weight(1f).padding(end = 6.dp),
@@ -191,15 +200,6 @@ fun DeckSection(
           letterSpacing = 0.9.sp,
           maxLines = 1
         )
-        val winId = Regex("(?<!\\d)(0[1-9])(?!\\d)").find(head)?.groupValues?.get(1)
-        if (winId != null) {
-          DeckKey("ОКНО", border = DkCyn, textCol = DkCyn) {
-            DeckHubNav.overview = false
-            DeckHubNav.lastSel = winId
-            DeckHubNav.slideId = winId
-          }
-          Spacer(Modifier.width(6.dp))
-        }
         Text(
           badge, color = DkCyn,
           fontFamily = Mono, fontSize = 10.sp,
