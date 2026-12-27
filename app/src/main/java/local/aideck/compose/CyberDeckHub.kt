@@ -348,7 +348,12 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
                 val ms = if (atEdge) 22L else 12L
                 val amp = if (atEdge) 255 else (115 + (scale * 120f).toInt()).coerceIn(115, 235)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && vib != null) {
-                  vib.vibrate(android.os.VibrationEffect.createOneShot(ms, amp))
+                  val attrs = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                  @Suppress("DEPRECATION")
+                  vib.vibrate(android.os.VibrationEffect.createOneShot(ms + 6L, amp), attrs)
                 }
                 detView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
               }
@@ -385,8 +390,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           Spacer(Modifier.height(54.dp))
           deckSlideOrder.forEachIndexed { idx, id ->
             val act = sel == id
-            val rowPos = (idx * stepPx - dirScroll.value) / stepPx.coerceAtLeast(1f)
-            val dist = kotlin.math.abs(rowPos - 1.5f).coerceAtMost(4f)
+            val dist = kotlin.math.abs(idx - selIdx).coerceAtMost(4).toFloat()
             val fg = if (act) Color(0xFF0A0E12) else DkTxt
             val lbl = if (isLand) (deckSlideTitles[id] ?: id) else "$id ${shortNames[id] ?: ""}"
             Row(
@@ -394,7 +398,8 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
                 val sc = 1f - dist * 0.028f
                 scaleX = sc; scaleY = sc
                 alpha = (1f - dist * 0.12f).coerceIn(0.40f, 1f)
-                rotationX = ((rowPos - 1.5f) * -13.5f).coerceIn(-34f, 34f)
+                val rp = (idx * stepPx - dirScroll.value) / stepPx.coerceAtLeast(1f)
+                rotationX = ((rp - 1.5f) * -12f).coerceIn(-30f, 30f)
                 cameraDistance = 9.5f * density
               }.background(if (act) DkAmb else Color(0xFF10151B))
                 .border(1.dp, if (act) DkAmb.copy(dirPulse) else DkBrd)
@@ -438,12 +443,49 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         )
       }
       val volOnlyCard: @Composable ColumnScope.() -> Unit = {
-        DeckKey(
-          if (d.vDown) "СЛУШАЮ..." else "ГОЛОС",
-          Modifier.fillMaxSize(),
-          DkAmb,
-          DkAmb
-        ) { d.vDown = !d.vDown }
+        val rec = d.vDown
+        val ic = if (rec) DkCyn else DkAmb
+        Row(
+          Modifier.fillMaxSize()
+            .background(if (rec) DkCyn.copy(0.14f) else Color(0xFF10151B))
+            .border(1.dp, ic)
+            .clickable { d.vDown = !d.vDown }
+            .padding(horizontal = 8.dp),
+          horizontalArrangement = Arrangement.Center,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Canvas(Modifier.size(12.dp)) {
+            val st = androidx.compose.ui.graphics.drawscope.Stroke(1.3.dp.toPx())
+            val w = size.width; val h = size.height
+            drawRoundRect(
+              ic,
+              androidx.compose.ui.geometry.Offset(w * 0.30f, h * 0.08f),
+              androidx.compose.ui.geometry.Size(w * 0.40f, h * 0.50f),
+              androidx.compose.ui.geometry.CornerRadius(w * 0.20f, w * 0.20f),
+              style = st
+            )
+            drawArc(
+              ic, 0f, 180f, false,
+              androidx.compose.ui.geometry.Offset(w * 0.16f, h * 0.24f),
+              androidx.compose.ui.geometry.Size(w * 0.68f, h * 0.48f),
+              style = st
+            )
+            drawLine(ic, androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.72f),
+              androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.92f), st.width)
+            drawLine(ic, androidx.compose.ui.geometry.Offset(w * 0.28f, h * 0.92f),
+              androidx.compose.ui.geometry.Offset(w * 0.72f, h * 0.92f), st.width)
+          }
+          Spacer(Modifier.width(6.dp))
+          Text(
+            if (rec) "MIC · ON" else "MIC",
+            color = ic,
+            fontFamily = Mono,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+          )
+        }
       }
       val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
       LaunchedEffect(sel) {
