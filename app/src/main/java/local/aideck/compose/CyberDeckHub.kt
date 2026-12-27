@@ -818,244 +818,6 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
       }
     }
   }
-}
-
-@Composable
-fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClose: () -> Unit) {
-  var drag by remember { mutableFloatStateOf(0f) }
-  val curIdx = deckSlideOrder.indexOf(id).coerceAtLeast(0)
-  val slideGlitch = remember {
-    androidx.compose.animation.core.Animatable(0f)
-  }
-  LaunchedEffect(id) {
-    DeckHubNav.lastSel = id
-    slideGlitch.snapTo(1f)
-    slideGlitch.animateTo(
-      0f,
-      androidx.compose.animation.core.tween(180)
-    )
-    if (id in d.folded) d.tog(id)
-  }
-  Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().background(Color(0x2804080E)).dotGrid().cyberBackdropBlur(true))
-    CyberOverlayWindow(
-      title = deckSlideTitles[id] ?: "TAB $id",
-      accent = if (id in listOf("03", "04", "05")) DkAmb else DkCyn,
-      onClose = onClose
-    ) {
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-          DeckKey("←", border = DkBrd, textCol = DkCyn) {
-            onPick(deckSlideOrder[(curIdx - 1 + deckSlideOrder.size) % deckSlideOrder.size])
-          }
-          DeckKey("ОБЗОР", border = DkCyn, textCol = DkCyn) {
-            DeckHubNav.slideId = ""
-            DeckHubNav.overview = true
-          }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-          Text("СЛАЙД $id / 09", color = DkAmb, fontFamily = Mono, fontSize = 8.sp)
-          if (id == "03") {
-            DeckKey("СЛАЙСЕР ↗", border = DkAmb, textCol = DkAmb) {
-              DeckHubNav.slideId = ""
-              SlicerNav.open = true
-            }
-          } else if (id == "08") {
-            DeckKey("РИДЕР ↗", border = DkCyn, textCol = DkCyn) {
-              DeckHubNav.slideId = ""
-              WebNav.open = true
-            }
-          }
-        }
-        DeckKey("→", border = DkBrd, textCol = DkCyn) {
-          onPick(deckSlideOrder[(curIdx + 1) % deckSlideOrder.size])
-        }
-      }
-      Box(
-        Modifier.fillMaxWidth().weight(1f)
-          .pointerInput(id) {
-            detectHorizontalDragGestures(
-              onDragStart = { drag = 0f },
-              onHorizontalDrag = { _, dx -> drag += dx },
-              onDragEnd = {
-                if (drag < -95f) onPick(deckSlideOrder[(curIdx + 1) % deckSlideOrder.size])
-                else if (drag > 95f) onPick(deckSlideOrder[(curIdx - 1 + deckSlideOrder.size) % deckSlideOrder.size])
-              }
-            )
-          }
-      ) {
-        val sg = slideGlitch.value
-        if (sg > 0.04f) {
-          Canvas(Modifier.matchParentSize()) {
-            val st = Stroke(1.6.dp.toPx())
-            val dx = sg * 10.dp.toPx()
-            drawRect(Color(0x55FF2A54),
-              androidx.compose.ui.geometry.Offset(-dx, 0f),
-              size, style = st)
-            drawRect(Color(0x5546F2FF),
-              androidx.compose.ui.geometry.Offset(dx, 0f),
-              size, style = st)
-          }
-        }
-        AnimatedContent(
-          modifier = Modifier.graphicsLayer {
-            val g = slideGlitch.value
-            rotationY = g * 6f
-            val sc = 1f - g * 0.03f
-            scaleX = sc; scaleY = sc
-            cameraDistance = 16f * density
-          },
-          targetState = id,
-          transitionSpec = {
-            val dir = if (deckSlideOrder.indexOf(targetState) >= deckSlideOrder.indexOf(initialState)) 1 else -1
-            (slideInHorizontally { it * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it * dir } + fadeOut())
-          },
-          label = "tabSlide"
-        ) { target ->
-          Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            when (target) {
-              "01" -> Section01(d)
-              "02" -> Section02(d)
-              "03" -> Section03(d)
-              "04" -> Section04(d)
-              "05" -> Section05(d)
-              "06" -> Section06(d)
-              "07" -> Section07(d)
-              "08" -> Section08(d)
-              else -> Section09(d)
-            }
-          }
-        }
-      }
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        deckSlideOrder.forEach { num ->
-          val act = num == id
-          Box(
-            Modifier.weight(1f).height(20.dp)
-              .background(if (act) DkAmb.copy(alpha = 0.24f) else Color(0xFF10151B))
-              .border(1.dp, if (act) DkAmb else DkBrd)
-              .clickable { if (num != id) onPick(num) },
-            contentAlignment = Alignment.Center
-          ) {
-            Text(num, color = if (act) DkAmb else DkMut, fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
-          }
-        }
-      }
-    }
-  }
-      var clockTxt by remember { mutableStateOf("") }
-      LaunchedEffect(Unit) {
-        val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-        while (true) {
-          clockTxt = fmt.format(java.util.Date())
-          kotlinx.coroutines.delay(15_000L)
-        }
-      }
-      Row(
-        Modifier.fillMaxWidth()
-          .background(Color(0xAA05090E))
-          .border(1.dp, DkBrd)
-          .padding(horizontal = 6.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        Text(
-          "WIN:${focusedWin.uppercase()} · ${if (tileMode) "ТАЙЛ" else "СВОБ"}${if (cursorOn) " · CUR" else ""}",
-          color = DkAmb,
-          fontFamily = Mono,
-          fontSize = 5.8.sp,
-          maxLines = 1,
-          modifier = Modifier.clickable {
-            tileMode = !tileMode
-            d.sp.edit().putBoolean("fw_tile", tileMode).apply()
-          }
-        )
-        Text(
-          "OPEN:${DeckHubNav.openTabs.size} MIN:${DeckHubNav.minTabs.size} · ${if (d.vDown) "MIC ON" else "MIC"}",
-          color = DkCyn,
-          fontFamily = Mono,
-          fontSize = 5.8.sp,
-          maxLines = 1,
-          modifier = Modifier.clickable {
-            jobsOpen = !jobsOpen
-            cmdOpen = false
-          }
-        )
-        Row(
-          Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(5.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text(
-            "⌖ CUR",
-            color = if (cursorOn) DkCyn else DkMut,
-            fontFamily = Mono,
-            fontSize = 5.6.sp,
-            maxLines = 1,
-            modifier = Modifier
-              .border(1.dp, if (cursorOn) DkCyn else DkBrd)
-              .clickable { cursorOn = !cursorOn }
-              .padding(horizontal = 4.dp, vertical = 1.dp)
-          )
-          Text(
-            if (d.vDown) "● MIC" else "○ MIC",
-            color = if (d.vDown) DkCyn else DkMut,
-            fontFamily = Mono,
-            fontSize = 5.6.sp,
-            maxLines = 1,
-            modifier = Modifier
-              .border(1.dp, if (d.vDown) DkCyn else DkBrd)
-              .clickable { d.vDown = !d.vDown }
-              .padding(horizontal = 4.dp, vertical = 1.dp)
-          )
-          Text(
-            "↗ $sel",
-            color = DkTxt,
-            fontFamily = Mono,
-            fontSize = 5.6.sp,
-            maxLines = 1,
-            modifier = Modifier
-              .border(1.dp, DkBrd)
-              .clickable {
-                DeckHubNav.minTabs.remove(sel)
-                if (sel !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(sel)
-                DeckHubNav.slideId = sel
-              }
-              .padding(horizontal = 4.dp, vertical = 1.dp)
-          )
-          Text(
-            "⇄ $prevSel",
-            color = DkCyn,
-            fontFamily = Mono,
-            fontSize = 5.6.sp,
-            maxLines = 1,
-            modifier = Modifier
-              .border(1.dp, DkCyn.copy(0.65f))
-              .clickable {
-                val target = prevSel
-                sel = target
-                DeckHubNav.lastSel = target
-              }
-              .padding(horizontal = 4.dp, vertical = 1.dp)
-          )
-          Text(
-            "+MIN $sel",
-            color = DkAmb,
-            fontFamily = Mono,
-            fontSize = 5.6.sp,
-            maxLines = 1,
-            modifier = Modifier
-              .border(1.dp, DkAmb.copy(0.65f))
-              .clickable {
-                if (sel !in DeckHubNav.minTabs) DeckHubNav.minTabs.add(sel)
-                DeckHubNav.openTabs.remove(sel)
-              }
-              .padding(horizontal = 4.dp, vertical = 1.dp)
-          )
-          Text(clockTxt, color = DkTxt, fontFamily = Mono, fontSize = 5.8.sp, maxLines = 1,
-            modifier = Modifier.clickable { cmdOpen = !cmdOpen; jobsOpen = false; cmdQuery = "" })
-        }
-      }
       if (cursorOn) {
         Canvas(Modifier.fillMaxSize()) {
           val px = size.width * curX.coerceIn(0.02f, 0.98f)
@@ -1439,6 +1201,244 @@ fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClos
               }
             }
           }
+        }
+      }
+}
+
+@Composable
+fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClose: () -> Unit) {
+  var drag by remember { mutableFloatStateOf(0f) }
+  val curIdx = deckSlideOrder.indexOf(id).coerceAtLeast(0)
+  val slideGlitch = remember {
+    androidx.compose.animation.core.Animatable(0f)
+  }
+  LaunchedEffect(id) {
+    DeckHubNav.lastSel = id
+    slideGlitch.snapTo(1f)
+    slideGlitch.animateTo(
+      0f,
+      androidx.compose.animation.core.tween(180)
+    )
+    if (id in d.folded) d.tog(id)
+  }
+  Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(Color(0x2804080E)).dotGrid().cyberBackdropBlur(true))
+    CyberOverlayWindow(
+      title = deckSlideTitles[id] ?: "TAB $id",
+      accent = if (id in listOf("03", "04", "05")) DkAmb else DkCyn,
+      onClose = onClose
+    ) {
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+          DeckKey("←", border = DkBrd, textCol = DkCyn) {
+            onPick(deckSlideOrder[(curIdx - 1 + deckSlideOrder.size) % deckSlideOrder.size])
+          }
+          DeckKey("ОБЗОР", border = DkCyn, textCol = DkCyn) {
+            DeckHubNav.slideId = ""
+            DeckHubNav.overview = true
+          }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text("СЛАЙД $id / 09", color = DkAmb, fontFamily = Mono, fontSize = 8.sp)
+          if (id == "03") {
+            DeckKey("СЛАЙСЕР ↗", border = DkAmb, textCol = DkAmb) {
+              DeckHubNav.slideId = ""
+              SlicerNav.open = true
+            }
+          } else if (id == "08") {
+            DeckKey("РИДЕР ↗", border = DkCyn, textCol = DkCyn) {
+              DeckHubNav.slideId = ""
+              WebNav.open = true
+            }
+          }
+        }
+        DeckKey("→", border = DkBrd, textCol = DkCyn) {
+          onPick(deckSlideOrder[(curIdx + 1) % deckSlideOrder.size])
+        }
+      }
+      Box(
+        Modifier.fillMaxWidth().weight(1f)
+          .pointerInput(id) {
+            detectHorizontalDragGestures(
+              onDragStart = { drag = 0f },
+              onHorizontalDrag = { _, dx -> drag += dx },
+              onDragEnd = {
+                if (drag < -95f) onPick(deckSlideOrder[(curIdx + 1) % deckSlideOrder.size])
+                else if (drag > 95f) onPick(deckSlideOrder[(curIdx - 1 + deckSlideOrder.size) % deckSlideOrder.size])
+              }
+            )
+          }
+      ) {
+        val sg = slideGlitch.value
+        if (sg > 0.04f) {
+          Canvas(Modifier.matchParentSize()) {
+            val st = Stroke(1.6.dp.toPx())
+            val dx = sg * 10.dp.toPx()
+            drawRect(Color(0x55FF2A54),
+              androidx.compose.ui.geometry.Offset(-dx, 0f),
+              size, style = st)
+            drawRect(Color(0x5546F2FF),
+              androidx.compose.ui.geometry.Offset(dx, 0f),
+              size, style = st)
+          }
+        }
+        AnimatedContent(
+          modifier = Modifier.graphicsLayer {
+            val g = slideGlitch.value
+            rotationY = g * 6f
+            val sc = 1f - g * 0.03f
+            scaleX = sc; scaleY = sc
+            cameraDistance = 16f * density
+          },
+          targetState = id,
+          transitionSpec = {
+            val dir = if (deckSlideOrder.indexOf(targetState) >= deckSlideOrder.indexOf(initialState)) 1 else -1
+            (slideInHorizontally { it * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it * dir } + fadeOut())
+          },
+          label = "tabSlide"
+        ) { target ->
+          Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when (target) {
+              "01" -> Section01(d)
+              "02" -> Section02(d)
+              "03" -> Section03(d)
+              "04" -> Section04(d)
+              "05" -> Section05(d)
+              "06" -> Section06(d)
+              "07" -> Section07(d)
+              "08" -> Section08(d)
+              else -> Section09(d)
+            }
+          }
+        }
+      }
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        deckSlideOrder.forEach { num ->
+          val act = num == id
+          Box(
+            Modifier.weight(1f).height(20.dp)
+              .background(if (act) DkAmb.copy(alpha = 0.24f) else Color(0xFF10151B))
+              .border(1.dp, if (act) DkAmb else DkBrd)
+              .clickable { if (num != id) onPick(num) },
+            contentAlignment = Alignment.Center
+          ) {
+            Text(num, color = if (act) DkAmb else DkMut, fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
+          }
+        }
+      }
+    }
+  }
+      var clockTxt by remember { mutableStateOf("") }
+      LaunchedEffect(Unit) {
+        val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        while (true) {
+          clockTxt = fmt.format(java.util.Date())
+          kotlinx.coroutines.delay(15_000L)
+        }
+      }
+      Row(
+        Modifier.fillMaxWidth()
+          .background(Color(0xAA05090E))
+          .border(1.dp, DkBrd)
+          .padding(horizontal = 6.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text(
+          "WIN:${focusedWin.uppercase()} · ${if (tileMode) "ТАЙЛ" else "СВОБ"}${if (cursorOn) " · CUR" else ""}",
+          color = DkAmb,
+          fontFamily = Mono,
+          fontSize = 5.8.sp,
+          maxLines = 1,
+          modifier = Modifier.clickable {
+            tileMode = !tileMode
+            d.sp.edit().putBoolean("fw_tile", tileMode).apply()
+          }
+        )
+        Text(
+          "OPEN:${DeckHubNav.openTabs.size} MIN:${DeckHubNav.minTabs.size} · ${if (d.vDown) "MIC ON" else "MIC"}",
+          color = DkCyn,
+          fontFamily = Mono,
+          fontSize = 5.8.sp,
+          maxLines = 1,
+          modifier = Modifier.clickable {
+            jobsOpen = !jobsOpen
+            cmdOpen = false
+          }
+        )
+        Row(
+          Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(5.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            "⌖ CUR",
+            color = if (cursorOn) DkCyn else DkMut,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, if (cursorOn) DkCyn else DkBrd)
+              .clickable { cursorOn = !cursorOn }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            if (d.vDown) "● MIC" else "○ MIC",
+            color = if (d.vDown) DkCyn else DkMut,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, if (d.vDown) DkCyn else DkBrd)
+              .clickable { d.vDown = !d.vDown }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            "↗ $sel",
+            color = DkTxt,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, DkBrd)
+              .clickable {
+                DeckHubNav.minTabs.remove(sel)
+                if (sel !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(sel)
+                DeckHubNav.slideId = sel
+              }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            "⇄ $prevSel",
+            color = DkCyn,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, DkCyn.copy(0.65f))
+              .clickable {
+                val target = prevSel
+                sel = target
+                DeckHubNav.lastSel = target
+              }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            "+MIN $sel",
+            color = DkAmb,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, DkAmb.copy(0.65f))
+              .clickable {
+                if (sel !in DeckHubNav.minTabs) DeckHubNav.minTabs.add(sel)
+                DeckHubNav.openTabs.remove(sel)
+              }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(clockTxt, color = DkTxt, fontFamily = Mono, fontSize = 5.8.sp, maxLines = 1,
+            modifier = Modifier.clickable { cmdOpen = !cmdOpen; jobsOpen = false; cmdQuery = "" })
         }
       }
 }
