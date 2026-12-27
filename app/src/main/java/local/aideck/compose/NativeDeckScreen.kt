@@ -1,4 +1,7 @@
 package local.aideck.compose
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Text
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.togetherWith
@@ -363,7 +366,7 @@ fun NativeDeckScreen() {
         .background(Color(0x4404080E))
         .pointerInput(activeSlide) {
           var dragSum = 0f
-          androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+          detectHorizontalDragGestures(
             onDragEnd = {
               val list = DeckHubNav.openTabs.ifEmpty { deckSlideOrder }
               val cur = list.indexOf(activeSlide).coerceAtLeast(0)
