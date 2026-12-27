@@ -82,7 +82,7 @@ fun SdGalleryBlock(d: DeckState) {
     "chat" to imgFiles.count { it.lowercase().contains("chat") },
     "ref" to imgFiles.count { it.lowercase().contains("ref") }
   )
-  SdFoldersGrid(fCounts, customFolders, selFolder, { selFolder = it; cat = it.removePrefix("c:") }) { nm ->
+  SdFoldersGrid(fCounts, customFolders, selFolder, { selFolder = it }) { nm ->
     val nx = (customFolders + nm).distinct()
     customFolders = nx
     fPrefs.edit().putString("list", nx.joinToString("|")).apply()

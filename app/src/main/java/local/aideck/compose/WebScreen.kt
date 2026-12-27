@@ -90,8 +90,9 @@ fun WebWindow(d: DeckState, onClose: () -> Unit) {
       DeckKey("СЛ.", Modifier.weight(0.55f), DkCyn, DkCyn) { WebNav.open = false; SlicerNav.open = true }
       DeckKey("←") { back.lastOrNull()?.let { back = back.dropLast(1); loadPage(it, false) } }
       DeckKey("↻") { loadPage(WebNav.url, false) }
+      val clipCtx = androidx.compose.ui.platform.LocalContext.current
       DeckKey("КОП.") {
-        val cm = androidx.compose.ui.platform.LocalContext.current.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val cm = clipCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         cm.setPrimaryClip(android.content.ClipData.newPlainText("url", WebNav.url))
       }
       DeckKey("БРАУЗЕР ↗", Modifier.weight(1f), DkAmb, DkAmb) {
