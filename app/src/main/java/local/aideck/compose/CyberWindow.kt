@@ -80,6 +80,15 @@ fun CyberOverlayWindow(
             androidx.compose.ui.geometry.Offset(-dx, 0f), size, style = st)
           drawRect(Color(0x6646F2FF),
             androidx.compose.ui.geometry.Offset(dx, 0f), size, style = st)
+          val sy = size.height * openAnim.coerceIn(0f, 1f)
+          drawLine(DkCyn.copy(0.75f),
+            androidx.compose.ui.geometry.Offset(0f, sy),
+            androidx.compose.ui.geometry.Offset(size.width, sy),
+            2.2.dp.toPx())
+          drawLine(Color.White.copy(0.8f),
+            androidx.compose.ui.geometry.Offset(0f, sy),
+            androidx.compose.ui.geometry.Offset(size.width, sy),
+            0.8.dp.toPx())
         }
       }
       Canvas(Modifier.matchParentSize()) {

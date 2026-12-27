@@ -82,6 +82,13 @@ fun DeckKey(
   bg: Color = DkWell,
   onClick: () -> Unit
 ) {
+  val keyInter = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+  val isPr by androidx.compose.foundation.interaction.collectIsPressedAsState(keyInter)
+  val prSc by androidx.compose.animation.core.animateFloatAsState(
+    targetValue = if (isPr) 0.94f else 1f,
+    animationSpec = androidx.compose.animation.core.spring(stiffness = 650f),
+    label = "keyPr"
+  )
   val sh = remember { tagShape(8f) }
   Box(
     modifier.height(30.dp)
