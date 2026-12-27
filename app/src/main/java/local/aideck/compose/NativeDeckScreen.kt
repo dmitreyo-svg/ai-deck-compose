@@ -1,4 +1,7 @@
 package local.aideck.compose
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.*
@@ -156,13 +159,10 @@ fun NativeDeckScreen() {
       androidx.core.view.WindowCompat.getInsetsController(win, curView).isAppearanceLightStatusBars = false
     }
   }
-  if (DeckHubNav.slideId.isNotEmpty()) {
-    CyberTabSlideHost(d, DeckHubNav.slideId, { DeckHubNav.slideId = it }, { DeckHubNav.slideId = "" })
-    return
-  }
+  val activeSlide = DeckHubNav.slideId
   val showOv = DeckHubNav.overview
   Box(Modifier.fillMaxSize()) {
-  Box(Modifier.fillMaxSize().cyberBackdropBlur(showOv)) {
+  Box(Modifier.fillMaxSize().cyberBackdropBlur(showOv || activeSlide.isNotEmpty())) {
   var prevJobSt by remember { mutableStateOf(d.st) }
   LaunchedEffect(d.st) {
     val was = prevJobSt.uppercase()
@@ -305,6 +305,103 @@ fun NativeDeckScreen() {
   }
   if (showOv) {
     CyberOverviewPane(d) { DeckHubNav.overview = false }
+  }
+  if (activeSlide.isEmpty() && !showOv && DeckHubNav.minTabs.isNotEmpty()) {
+    Row(
+      Modifier
+        .align(Alignment.BottomCenter)
+        .fillMaxWidth()
+        .padding(horizontal = 6.dp, vertical = 4.dp)
+        .background(Color(0xCC05090E))
+        .border(1.dp, DkCyn.copy(0.75f))
+        .padding(4.dp),
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Text("MIN", color = DkCyn, fontFamily = Mono, fontSize = 6.sp, fontWeight = FontWeight.Bold)
+      Row(
+        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+      DeckHubNav.minTabs.toList().forEach { mid ->
+        Row(
+          Modifier.background(Color(0xFF0C141C))
+            .border(1.dp, DkCyn.copy(0.8f))
+            .clickable {
+              DeckHubNav.minTabs.remove(mid)
+              if (mid !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(mid)
+              DeckHubNav.slideId = mid
+            }
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(mid, color = DkTxt, fontFamily = Mono, fontSize = 6.5.sp, maxLines = 1)
+          Text("×", color = DkMut, fontFamily = Mono, fontSize = 7.sp,
+            modifier = Modifier.clickable { DeckHubNav.minTabs.remove(mid) })
+        }
+      }
+      }
+      if (DeckHubNav.minTabs.size >= 2) {
+        DeckKey("×ВСЕ", border = DkMut, textCol = DkMut) {
+          curView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+          DeckHubNav.minTabs.clear()
+        }
+      }
+      DeckKey("+", border = DkCyn, textCol = DkCyn) {
+        val nxt = deckSlideOrder.firstOrNull { it !in DeckHubNav.openTabs && it !in DeckHubNav.minTabs }
+          ?: deckSlideOrder.first()
+        if (nxt !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(nxt)
+        DeckHubNav.slideId = nxt
+      }
+    }
+  }
+  if (activeSlide.isNotEmpty()) {
+    Box(
+      Modifier.fillMaxSize()
+        .background(Color(0x4404080E))
+        .pointerInput(activeSlide) {
+          var dragSum = 0f
+          androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+            onDragEnd = {
+              val list = DeckHubNav.openTabs.ifEmpty { deckSlideOrder }
+              val cur = list.indexOf(activeSlide).coerceAtLeast(0)
+              if (dragSum < -150f && list.size > 1) {
+                DeckHubNav.slideId = list[(cur + 1) % list.size]
+              } else if (dragSum > 150f && list.size > 1) {
+                DeckHubNav.slideId = list[(cur - 1 + list.size) % list.size]
+              }
+              dragSum = 0f
+            },
+            onHorizontalDrag = { _, dx -> dragSum += dx }
+          )
+        }
+    ) {
+      CyberTabSlideHost(d, activeSlide, { DeckHubNav.slideId = it }, { DeckHubNav.slideId = "" })
+      DeckWindowDockOverlay(
+        activeId = activeSlide,
+        onSelect = { DeckHubNav.slideId = it },
+        onCloseTab = { tid ->
+          DeckHubNav.openTabs.remove(tid)
+          if (DeckHubNav.slideId == tid) {
+            DeckHubNav.slideId = DeckHubNav.openTabs.lastOrNull().orEmpty()
+          }
+        },
+        onMinimize = { tid ->
+          if (tid.isNotEmpty() && tid !in DeckHubNav.minTabs) DeckHubNav.minTabs.add(tid)
+          DeckHubNav.openTabs.remove(tid)
+          DeckHubNav.slideId = DeckHubNav.openTabs.lastOrNull().orEmpty()
+        },
+        onAddNext = {
+          val nxt = deckSlideOrder.firstOrNull { it !in DeckHubNav.openTabs && it !in DeckHubNav.minTabs }
+            ?: deckSlideOrder.first()
+          if (nxt !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(nxt)
+          DeckHubNav.slideId = nxt
+        },
+        modifier = Modifier.align(Alignment.BottomCenter)
+      )
+    }
   }
   }
 }

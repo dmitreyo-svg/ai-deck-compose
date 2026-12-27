@@ -1,4 +1,5 @@
 package local.aideck.compose
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +23,8 @@ import androidx.compose.ui.unit.*
 object DeckHubNav {
   var overview by mutableStateOf(false)
   var slideId by mutableStateOf("")
+  val openTabs = androidx.compose.runtime.mutableStateListOf<String>()
+  val minTabs = androidx.compose.runtime.mutableStateListOf<String>()
   var lastSel by mutableStateOf("02")
 }
 
@@ -209,6 +212,108 @@ private fun DeckFreeWindow(
 }
 
 @Composable
+fun DeckWindowDockOverlay(
+  activeId: String,
+  onSelect: (String) -> Unit,
+  onCloseTab: (String) -> Unit,
+  onMinimize: (String) -> Unit,
+  onAddNext: () -> Unit,
+  modifier: Modifier = Modifier
+) {
+  LaunchedEffect(activeId) {
+    if (activeId.isNotEmpty() && activeId !in DeckHubNav.openTabs) {
+      DeckHubNav.openTabs.add(activeId)
+    }
+    DeckHubNav.minTabs.remove(activeId)
+  }
+  Column(
+    modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp)
+  ) {
+    Row(
+      Modifier.fillMaxWidth()
+        .background(Color(0x99070A0E))
+        .border(1.dp, DkBrd)
+        .padding(4.dp),
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Row(
+        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+      DeckHubNav.openTabs.toList().forEach { tid ->
+        val act = tid == activeId
+        Row(
+          Modifier.background(if (act) DkAmb.copy(0.22f) else Color(0xFF0E141A))
+            .border(1.dp, if (act) DkAmb else DkBrd)
+            .clickable { onSelect(tid) }
+            .padding(horizontal = 5.dp, vertical = 2.dp),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(tid, color = if (act) DkAmb else DkCyn, fontFamily = Mono,
+            fontSize = 6.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+          Text("×", color = DkMut, fontFamily = Mono, fontSize = 7.sp,
+            modifier = Modifier.clickable { onCloseTab(tid) })
+        }
+      }
+      }
+      DeckKey("+", border = DkCyn, textCol = DkCyn) { onAddNext() }
+      DeckKey("_", border = DkAmb, textCol = DkAmb) { onMinimize(activeId) }
+    }
+    if (DeckHubNav.minTabs.isNotEmpty()) {
+      Row(
+        Modifier.fillMaxWidth()
+          .background(Color(0xAA05090E))
+          .border(1.dp, DkCyn.copy(0.6f))
+          .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text("MIN", color = DkCyn, fontFamily = Mono, fontSize = 6.sp, fontWeight = FontWeight.Bold)
+        val dockView = androidx.compose.ui.platform.LocalView.current
+        Row(
+          Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+        DeckHubNav.minTabs.toList().forEach { mid ->
+          Row(
+            Modifier.background(Color(0xFF0C141C))
+              .border(1.dp, DkCyn.copy(0.75f))
+              .clickable {
+                dockView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                DeckHubNav.minTabs.remove(mid)
+                if (mid !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(mid)
+                onSelect(mid)
+              }
+              .padding(horizontal = 5.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text(mid, color = DkTxt, fontFamily = Mono, fontSize = 6.5.sp, maxLines = 1)
+            Text("×", color = DkMut, fontFamily = Mono, fontSize = 7.sp,
+              modifier = Modifier.clickable {
+                dockView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                DeckHubNav.minTabs.remove(mid)
+              })
+          }
+        }
+        }
+        if (DeckHubNav.minTabs.size >= 2) {
+          DeckKey("×ВСЕ", border = DkMut, textCol = DkMut) {
+            dockView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            DeckHubNav.minTabs.clear()
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
 fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
   var sel by remember { mutableStateOf(DeckHubNav.lastSel) }
   var entered by remember { mutableStateOf(false) }
@@ -314,17 +419,20 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         }
         val selIdx = deckSlideOrder.indexOf(sel).coerceAtLeast(0)
         val dirScroll = rememberScrollState()
-        val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
-        LaunchedEffect(selIdx) {
-          if (false && !dirScroll.isScrollInProgress && !fromScroll) {
-            dirScroll.animateScrollTo(((selIdx - 2).coerceAtLeast(0) * stepPx).toInt())
+        val dens = androidx.compose.ui.platform.LocalDensity.current
+        val rowStepPx = with(dens) { 33.dp.toPx() }
+        val detView = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect { detView.isHapticFeedbackEnabled = true }
+
+        LaunchedEffect(selIdx, rowStepPx) {
+          if (!dirScroll.isScrollInProgress && !fromScroll) {
+            dirScroll.animateScrollTo((selIdx * rowStepPx).toInt())
           }
           fromScroll = false
         }
-        val detView = androidx.compose.ui.platform.LocalView.current
-        LaunchedEffect(dirScroll, stepPx) {
+
+        LaunchedEffect(dirScroll, rowStepPx) {
           var prevDet = -1
-          var lastTickAt = 0L
           val vib = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
             (detView.context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE)
               as? android.os.VibratorManager)?.defaultVibrator
@@ -334,88 +442,93 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               as? android.os.Vibrator
           }
           androidx.compose.runtime.snapshotFlow {
-            val frac = if (dirScroll.maxValue > 0) dirScroll.value.toFloat() / dirScroll.maxValue else 0f
-            kotlin.math.round(frac * deckSlideOrder.lastIndex).toInt()
+            kotlin.math.round(dirScroll.value / rowStepPx.coerceAtLeast(1f)).toInt()
               .coerceIn(0, deckSlideOrder.lastIndex)
           }.collect { det ->
             if (prevDet != -1 && det != prevDet) {
-              val now = android.os.SystemClock.uptimeMillis()
-              val dt = (now - lastTickAt).coerceAtLeast(1L)
-              if (dt >= 24L) {
-                lastTickAt = now
-                val scale = (0.38f + (70f / dt.toFloat()) * 0.45f).coerceIn(0.38f, 0.92f)
-                val atEdge = det == 0 || det == deckSlideOrder.lastIndex
-                val ms = if (atEdge) 22L else 12L
-                val amp = if (atEdge) 255 else (115 + (scale * 120f).toInt()).coerceIn(115, 235)
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && vib != null) {
-                  val attrs = android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+              val atEdge = det == 0 || det == deckSlideOrder.lastIndex
+              val ms = if (atEdge) 24L else 14L
+              val amp = if (atEdge) 255 else 190
+              if (vib != null && vib.hasVibrator()) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                  val va = android.os.VibrationAttributes.Builder()
+                    .setUsage(android.os.VibrationAttributes.USAGE_TOUCH)
                     .build()
+                  vib.vibrate(android.os.VibrationEffect.createOneShot(ms, amp), va)
+                } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                  vib.vibrate(android.os.VibrationEffect.createOneShot(ms, amp))
+                } else {
                   @Suppress("DEPRECATION")
-                  vib.vibrate(android.os.VibrationEffect.createOneShot(ms + 6L, amp), attrs)
+                  vib.vibrate(ms)
                 }
-                detView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+              }
+              @Suppress("DEPRECATION")
+              detView.performHapticFeedback(
+                android.view.HapticFeedbackConstants.CLOCK_TICK,
+                android.view.HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+              )
+              val nextId = deckSlideOrder[det]
+              if (dirScroll.isScrollInProgress && nextId != sel) {
+                fromScroll = true
+                sel = nextId
+                DeckHubNav.lastSel = nextId
+                lastSelAt = android.os.SystemClock.uptimeMillis()
               }
             }
             prevDet = det
           }
         }
-        LaunchedEffect(dirScroll.isScrollInProgress) {
-          if (!dirScroll.isScrollInProgress && stepPx > 1f) {
-            val frac = if (dirScroll.maxValue > 0) dirScroll.value.toFloat() / dirScroll.maxValue else 0f
-            val snap = kotlin.math.round(frac * deckSlideOrder.lastIndex).toInt()
+
+        var hadDrag by remember { mutableStateOf(false) }
+        LaunchedEffect(dirScroll.isScrollInProgress, rowStepPx) {
+          if (dirScroll.isScrollInProgress) {
+            hadDrag = true
+          } else if (hadDrag) {
+            hadDrag = false
+            val snap = kotlin.math.round(dirScroll.value / rowStepPx.coerceAtLeast(1f)).toInt()
               .coerceIn(0, deckSlideOrder.lastIndex)
-            val nextId = deckSlideOrder[snap]
-            if (nextId != sel) {
-              fromScroll = true
-              sel = nextId
-              DeckHubNav.lastSel = nextId
-              lastSelAt = android.os.SystemClock.uptimeMillis()
-            }
+            dirScroll.animateScrollTo((snap * rowStepPx).toInt())
           }
         }
-        Column(
-          Modifier.fillMaxWidth().weight(1f)
-            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-            .drawWithContent {
-              drawContent()
-              drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
-                0f to Color.Transparent, 0.09f to Color.Black, 0.88f to Color.Black, 1f to Color.Transparent
-              ), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-            }
-            .verticalScroll(dirScroll).padding(top = 4.dp, bottom = 12.dp),
-          verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-          Spacer(Modifier.height(54.dp))
-          deckSlideOrder.forEachIndexed { idx, id ->
-            val act = sel == id
-            val dist = kotlin.math.abs(idx - selIdx).coerceAtMost(4).toFloat()
-            val fg = if (act) Color(0xFF0A0E12) else DkTxt
-            val lbl = if (isLand) (deckSlideTitles[id] ?: id) else "$id ${shortNames[id] ?: ""}"
-            Row(
-              Modifier.fillMaxWidth().graphicsLayer {
-                val sc = 1f - dist * 0.028f
-                scaleX = sc; scaleY = sc
-                alpha = (1f - dist * 0.12f).coerceIn(0.40f, 1f)
-                val rp = (idx * stepPx - dirScroll.value) / stepPx.coerceAtLeast(1f)
-                rotationX = ((rp - 1.5f) * -12f).coerceIn(-30f, 30f)
-                cameraDistance = 9.5f * density
-              }.background(if (act) DkAmb else Color(0xFF10151B))
-                .border(1.dp, if (act) DkAmb.copy(dirPulse) else DkBrd)
-                .clickable { val now = android.os.SystemClock.uptimeMillis()
-                if (sel == id && now - lastSelAt > 180L) DeckHubNav.slideId = id
-                else if (sel != id) { fromScroll = false; sel = id; DeckHubNav.lastSel = id; lastSelAt = now } }
-                .padding(4.dp, 2.5.dp),
-              Arrangement.spacedBy(4.dp), Alignment.CenterVertically
-            ) {
-              DeckTabIcon(id, if (act) Color(0xFF0A0E12) else DkCyn)
-              Text(lbl, color = fg, fontWeight = if (act) FontWeight.Bold else FontWeight.Normal,
-                fontFamily = Mono, fontSize = 6.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
-              if (act) Text("»", color = Color(0xFF0A0E12), fontFamily = Mono, fontSize = 7.sp)
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+          val edgePad = ((maxHeight - 30.dp) * 0.5f).coerceAtLeast(12.dp)
+          Column(
+            Modifier.fillMaxSize().verticalScroll(dirScroll).padding(vertical = edgePad),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+          ) {
+            deckSlideOrder.forEachIndexed { idx, id ->
+              val act = sel == id
+              val fg = if (act) Color(0xFF0A0E12) else DkTxt
+              val lbl = if (isLand) (deckSlideTitles[id] ?: id) else "$id ${shortNames[id] ?: ""}"
+              Row(
+                Modifier.fillMaxWidth().height(30.dp).graphicsLayer {
+                  val centerIdx = dirScroll.value / rowStepPx.coerceAtLeast(1f)
+                  val delta = idx - centerIdx
+                  val dAbs = kotlin.math.abs(delta).coerceAtMost(4f)
+                  val sc = (1f - dAbs * 0.055f).coerceIn(0.78f, 1f)
+                  scaleX = sc
+                  scaleY = sc
+                  alpha = (1f - dAbs * 0.17f).coerceIn(0.32f, 1f)
+                  rotationX = (delta * -16f).coerceIn(-48f, 48f)
+                  cameraDistance = 9f * density
+                }.background(if (act) DkAmb else Color(0xFF10151B))
+                  .border(1.dp, if (act) DkAmb.copy(dirPulse) else DkBrd)
+                  .clickable {
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (sel == id && now - lastSelAt > 180L) DeckHubNav.slideId = id
+                    else if (sel != id) { fromScroll = false; sel = id; DeckHubNav.lastSel = id; lastSelAt = now }
+                  }
+                  .padding(horizontal = 5.dp),
+                Arrangement.spacedBy(4.dp), Alignment.CenterVertically
+              ) {
+                DeckTabIcon(id, if (act) Color(0xFF0A0E12) else DkCyn)
+                Text(lbl, color = fg, fontWeight = if (act) FontWeight.Bold else FontWeight.Normal,
+                  fontFamily = Mono, fontSize = 6.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                if (act) Text("»", color = Color(0xFF0A0E12), fontFamily = Mono, fontSize = 7.sp)
+              }
             }
           }
-          Spacer(Modifier.height(54.dp))
         }
         Row(Modifier.fillMaxWidth(), Arrangement.End) {
           Text("ЗАКРЫТЬ", color = DkAmb, fontFamily = Mono, fontSize = 6.sp,
