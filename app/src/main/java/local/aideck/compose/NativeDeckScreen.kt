@@ -402,7 +402,7 @@ fun NativeDeckScreen() {
           if (nxt !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(nxt)
           DeckHubNav.slideId = nxt
         },
-        modifier = Modifier.align(Alignment.BottomCenter)
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 30.dp)
       )
     }
   }

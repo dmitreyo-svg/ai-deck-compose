@@ -114,6 +114,9 @@ private fun DeckFreeWindow(
   sp: android.content.SharedPreferences,
   isLand: Boolean,
   locked: Boolean,
+  tileMode: Boolean,
+  isFocused: Boolean,
+  onFocus: () -> Unit,
   resetTick: Int,
   defX: Float,
   defY: Float,
@@ -126,10 +129,10 @@ private fun DeckFreeWindow(
   content: @Composable ColumnScope.() -> Unit
 ) {
   val pfx = "fw_${if (isLand) "L" else "P"}_${id}_"
-  var fx by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}x", defX).coerceIn(0f, 0.88f)) }
-  var fy by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}y", defY).coerceIn(0f, 0.94f)) }
-  var fw by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}w", defW).coerceIn(0.12f, 1f)) }
-  var fh by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}h", defH).coerceIn(0.05f, 1f)) }
+  var fx by remember(pfx, resetTick, tileMode) { mutableFloatStateOf(if (tileMode) defX else sp.getFloat("${pfx}x", defX).coerceIn(0f, 0.88f)) }
+  var fy by remember(pfx, resetTick, tileMode) { mutableFloatStateOf(if (tileMode) defY else sp.getFloat("${pfx}y", defY).coerceIn(0f, 0.94f)) }
+  var fw by remember(pfx, resetTick, tileMode) { mutableFloatStateOf(if (tileMode) defW else sp.getFloat("${pfx}w", defW).coerceIn(0.12f, 1f)) }
+  var fh by remember(pfx, resetTick, tileMode) { mutableFloatStateOf(if (tileMode) defH else sp.getFloat("${pfx}h", defH).coerceIn(0.05f, 1f)) }
   fun save() {
     val sx = (kotlin.math.round(fx * 50f) / 50f).coerceIn(0f, (1f - fw).coerceAtLeast(0f))
     val sy = (kotlin.math.round(fy * 50f) / 50f).coerceIn(0f, (1f - fh).coerceAtLeast(0f))
@@ -145,12 +148,14 @@ private fun DeckFreeWindow(
     Modifier
       .offset(x = areaW * fx, y = areaH * fy)
       .size(width = areaW * fw, height = areaH * fh)
+      .then(Modifier.graphicsLayer { shadowElevation = if (isFocused) 8f else 0f })
+      .clickable(enabled = locked) { onFocus() }
       .graphicsLayer {
         rotationY = rotY
         cameraDistance = 12f * density
       }
       .then(
-        if (locked) Modifier else Modifier.pointerInput(pfx, locked) {
+        if (locked || tileMode) Modifier else Modifier.pointerInput(pfx, locked) {
           detectDragGestures(
             onDragEnd = { save() },
             onDrag = { ch, drag ->
@@ -162,8 +167,8 @@ private fun DeckFreeWindow(
         }
       )
   ) {
-    CutFrame(if (locked) accent else DkCyn, Modifier.fillMaxSize(), content)
-    if (!locked) {
+    CutFrame(if (!locked) DkCyn else if (isFocused) DkAmb else accent, Modifier.fillMaxSize(), content)
+    if (!locked && !tileMode) {
       Text(
         "${(fx * 100).toInt()},${(fy * 100).toInt()} ${(fw * 100).toInt()}x${(fh * 100).toInt()}",
         color = DkAmb,
@@ -320,6 +325,22 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
   var exiting by remember { mutableStateOf(false) }
   var demoPreview by remember { mutableStateOf(false) }
   var lastSelAt by remember { mutableLongStateOf(0L) }
+  var focusedWin by remember { mutableStateOf("dir") }
+  var prevSel by remember { mutableStateOf("02") }
+  var trackedSel by remember { mutableStateOf(sel) }
+  LaunchedEffect(sel) {
+    if (sel != trackedSel) {
+      prevSel = trackedSel
+      trackedSel = sel
+    }
+  }
+  var cmdOpen by remember { mutableStateOf(false) }
+  var jobsOpen by remember { mutableStateOf(false) }
+  var cmdQuery by remember { mutableStateOf("") }
+  var tileMode by remember { mutableStateOf(d.sp.getBoolean("fw_tile", true)) }
+  var cursorOn by remember { mutableStateOf(false) }
+  var curX by remember { mutableFloatStateOf(0.5f) }
+  var curY by remember { mutableFloatStateOf(0.5f) }
   var winLocked by remember { mutableStateOf(d.sp.getBoolean("fw_locked", true)) }
   var resetTick by remember { mutableIntStateOf(0) }
   var fromScroll by remember { mutableStateOf(false) }
@@ -388,6 +409,11 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           modifier = Modifier.clickable { demoPreview = !demoPreview }
         )
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+          DeckKey("TAB ▸", border = DkBrd, textCol = DkCyn) {
+            val order = listOf("dir", "av", "eq", "vol", "st", "pv")
+            val i = order.indexOf(focusedWin)
+            focusedWin = order[(i + 1) % order.size]
+          }
           DeckKey(if (winLocked) "ПРАВКА ОКОН" else "ЗАКРЕПИТЬ", border = if (winLocked) DkBrd else DkAmb, textCol = if (winLocked) DkTxt else DkAmb) {
             winLocked = !winLocked
             d.sp.edit().putBoolean("fw_locked", winLocked).apply()
@@ -447,8 +473,8 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           }.collect { det ->
             if (prevDet != -1 && det != prevDet) {
               val atEdge = det == 0 || det == deckSlideOrder.lastIndex
-              val ms = if (atEdge) 24L else 14L
-              val amp = if (atEdge) 255 else 190
+              val ms = if (atEdge) 46L else 32L
+              val amp = 255
               if (vib != null && vib.hasVibrator()) {
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                   val va = android.os.VibrationAttributes.Builder()
@@ -464,7 +490,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               }
               @Suppress("DEPRECATION")
               detView.performHapticFeedback(
-                android.view.HapticFeedbackConstants.CLOCK_TICK,
+                android.view.HapticFeedbackConstants.VIRTUAL_KEY,
                 android.view.HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
               )
               val nextId = deckSlideOrder[det]
@@ -491,7 +517,40 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           }
         }
 
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).then(
+        if (!cursorOn) Modifier else Modifier.pointerInput(Unit) {
+          androidx.compose.foundation.gestures.detectTapGestures {
+            val hit = when {
+              isLand && curX < 0.38f -> "dir"
+              isLand && curX < 0.56f && curY < 0.33f -> "av"
+              isLand && curX < 0.56f && curY < 0.48f -> "eq"
+              isLand && curX < 0.56f -> "vol"
+              isLand && curY < 0.42f -> "st"
+              isLand -> "pv"
+              curY < 0.33f && curX < 0.34f -> "av"
+              curY < 0.33f -> "st"
+              curY < 0.69f -> "dir"
+              else -> "pv"
+            }
+            if (hit == "vol") d.vDown = !d.vDown
+            else if (hit == "dir") {
+              val curI = deckSlideOrder.indexOf(sel).coerceAtLeast(0)
+              val step = if (curY < 0.45f) -1 else 1
+              val nxt = deckSlideOrder[(curI + step + deckSlideOrder.size) % deckSlideOrder.size]
+              sel = nxt
+              DeckHubNav.lastSel = nxt
+            }
+            else if (hit == "pv" && focusedWin == "pv") DeckHubNav.slideId = sel
+            focusedWin = hit
+          }
+        }.pointerInput("cursorDrag") {
+          detectDragGestures { ch, drag ->
+            ch.consume()
+            curX = (curX + drag.x / size.width.coerceAtLeast(1)).coerceIn(0.02f, 0.98f)
+            curY = (curY + drag.y / size.height.coerceAtLeast(1)).coerceIn(0.02f, 0.98f)
+          }
+        }
+      )) {
           val edgePad = ((maxHeight - 30.dp) * 0.5f).coerceAtLeast(12.dp)
           Column(
             Modifier.fillMaxSize().verticalScroll(dirScroll).padding(vertical = edgePad),
@@ -715,31 +774,31 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           }
         }
         DeckFreeWindow(
-          "dir", d.sp, isLand, winLocked, resetTick,
+          "dir", d.sp, isLand, winLocked, tileMode, focusedWin == "dir", { focusedWin = "dir" }, resetTick,
           defX = 0.01f, defY = if (isLand) 0.04f else 0.34f,
           defW = if (isLand) 0.36f else 0.98f, defH = if (isLand) 0.90f else 0.34f,
           aw, ah, DkAmb, rotY = (if (isLand) 14f else 6f) * openP, content = dirList
         )
         DeckFreeWindow(
-          "av", d.sp, isLand, winLocked, resetTick,
+          "av", d.sp, isLand, winLocked, tileMode, focusedWin == "av", { focusedWin = "av" }, resetTick,
           defX = if (isLand) 0.39f else 0.01f, defY = if (isLand) 0.04f else 0.01f,
           defW = if (isLand) 0.16f else 0.32f, defH = if (isLand) 0.28f else 0.16f,
           aw, ah, DkCyn, rotY = -7f * openP, content = avOnlyCard
         )
         DeckFreeWindow(
-          "eq", d.sp, isLand, winLocked, resetTick,
+          "eq", d.sp, isLand, winLocked, tileMode, focusedWin == "eq", { focusedWin = "eq" }, resetTick,
           defX = if (isLand) 0.39f else 0.01f, defY = if (isLand) 0.34f else 0.18f,
           defW = if (isLand) 0.16f else 0.32f, defH = if (isLand) 0.13f else 0.09f,
           aw, ah, DkCyn, rotY = -8f * openP, content = eqOnlyCard
         )
         DeckFreeWindow(
-          "vol", d.sp, isLand, winLocked, resetTick,
+          "vol", d.sp, isLand, winLocked, tileMode, focusedWin == "vol", { focusedWin = "vol" }, resetTick,
           defX = if (isLand) 0.39f else 0.01f, defY = if (isLand) 0.48f else 0.28f,
           defW = if (isLand) 0.16f else 0.32f, defH = if (isLand) 0.07f else 0.05f,
           aw, ah, DkAmb, rotY = -6f * openP, content = volOnlyCard
         )
         DeckFreeWindow(
-          "st", d.sp, isLand, winLocked, resetTick,
+          "st", d.sp, isLand, winLocked, tileMode, focusedWin == "st", { focusedWin = "st" }, resetTick,
           defX = if (isLand) 0.57f else 0.35f, defY = if (isLand) 0.04f else 0.01f,
           defW = if (isLand) 0.42f else 0.64f, defH = if (isLand) 0.28f else 0.24f,
           aw, ah, DkCyn, rotY = -9f * openP
@@ -751,7 +810,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
             if (demoPreview) 0.64f else if (d.vDown) 0.72f else 0.18f)
         }
         DeckFreeWindow(
-          "pv", d.sp, isLand, winLocked, resetTick,
+          "pv", d.sp, isLand, winLocked, tileMode, focusedWin == "pv", { focusedWin = "pv" }, resetTick,
           defX = if (isLand) 0.39f else 0.01f, defY = if (isLand) 0.56f else 0.70f,
           defW = if (isLand) 0.60f else 0.98f, defH = if (isLand) 0.38f else 0.28f,
           aw, ah, DkAmb, rotY = -10f * openP, content = previewPane
@@ -884,4 +943,502 @@ fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClos
       }
     }
   }
+      var clockTxt by remember { mutableStateOf("") }
+      LaunchedEffect(Unit) {
+        val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        while (true) {
+          clockTxt = fmt.format(java.util.Date())
+          kotlinx.coroutines.delay(15_000L)
+        }
+      }
+      Row(
+        Modifier.fillMaxWidth()
+          .background(Color(0xAA05090E))
+          .border(1.dp, DkBrd)
+          .padding(horizontal = 6.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text(
+          "WIN:${focusedWin.uppercase()} · ${if (tileMode) "ТАЙЛ" else "СВОБ"}${if (cursorOn) " · CUR" else ""}",
+          color = DkAmb,
+          fontFamily = Mono,
+          fontSize = 5.8.sp,
+          maxLines = 1,
+          modifier = Modifier.clickable {
+            tileMode = !tileMode
+            d.sp.edit().putBoolean("fw_tile", tileMode).apply()
+          }
+        )
+        Text(
+          "OPEN:${DeckHubNav.openTabs.size} MIN:${DeckHubNav.minTabs.size} · ${if (d.vDown) "MIC ON" else "MIC"}",
+          color = DkCyn,
+          fontFamily = Mono,
+          fontSize = 5.8.sp,
+          maxLines = 1,
+          modifier = Modifier.clickable {
+            jobsOpen = !jobsOpen
+            cmdOpen = false
+          }
+        )
+        Row(
+          Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(5.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            "⌖ CUR",
+            color = if (cursorOn) DkCyn else DkMut,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, if (cursorOn) DkCyn else DkBrd)
+              .clickable { cursorOn = !cursorOn }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            if (d.vDown) "● MIC" else "○ MIC",
+            color = if (d.vDown) DkCyn else DkMut,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, if (d.vDown) DkCyn else DkBrd)
+              .clickable { d.vDown = !d.vDown }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            "↗ $sel",
+            color = DkTxt,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, DkBrd)
+              .clickable {
+                DeckHubNav.minTabs.remove(sel)
+                if (sel !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(sel)
+                DeckHubNav.slideId = sel
+              }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            "⇄ $prevSel",
+            color = DkCyn,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, DkCyn.copy(0.65f))
+              .clickable {
+                val target = prevSel
+                sel = target
+                DeckHubNav.lastSel = target
+              }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            "+MIN $sel",
+            color = DkAmb,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, DkAmb.copy(0.65f))
+              .clickable {
+                if (sel !in DeckHubNav.minTabs) DeckHubNav.minTabs.add(sel)
+                DeckHubNav.openTabs.remove(sel)
+              }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(clockTxt, color = DkTxt, fontFamily = Mono, fontSize = 5.8.sp, maxLines = 1,
+            modifier = Modifier.clickable { cmdOpen = !cmdOpen; jobsOpen = false; cmdQuery = "" })
+        }
+      }
+      if (cursorOn) {
+        Canvas(Modifier.fillMaxSize()) {
+          val px = size.width * curX.coerceIn(0.02f, 0.98f)
+          val py = size.height * curY.coerceIn(0.02f, 0.98f)
+          val tip = androidx.compose.ui.graphics.Path().apply {
+            moveTo(px, py)
+            lineTo(px + 14.dp.toPx(), py + 9.dp.toPx())
+            lineTo(px + 6.dp.toPx(), py + 11.dp.toPx())
+            lineTo(px + 4.dp.toPx(), py + 18.dp.toPx())
+            close()
+          }
+          drawPath(tip, DkAmb)
+          drawPath(tip, DkCyn, style = androidx.compose.ui.graphics.drawscope.Stroke(1.3.dp.toPx()))
+          drawCircle(DkCyn.copy(0.45f), 5.dp.toPx(), androidx.compose.ui.geometry.Offset(px, py),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+        }
+      }
+      if (cmdOpen) {
+        val q = cmdQuery.trim().uppercase()
+        val actions = buildList<Pair<String, () -> Unit>> {
+          add("ALT // $prevSel · ${deckSlideTitles[prevSel] ?: "NODE $prevSel"}" to {
+            val target = prevSel
+            sel = target
+            DeckHubNav.lastSel = target
+            cmdOpen = false
+          })
+          deckSlideOrder.forEach { id ->
+            val title = deckSlideTitles[id] ?: "NODE $id"
+            add("OPEN $id // $title" to {
+              sel = id
+              DeckHubNav.lastSel = id
+              DeckHubNav.slideId = id
+              cmdOpen = false
+            })
+          }
+          add("SYS // РЕЖИМ ${if (tileMode) "СВОБ" else "ТАЙЛ"}" to {
+            tileMode = !tileMode
+            d.sp.edit().putBoolean("fw_tile", tileMode).apply()
+            cmdOpen = false
+          })
+          add("SYS // КУРСОР ${if (cursorOn) "OFF" else "ON"}" to {
+            cursorOn = !cursorOn
+            cmdOpen = false
+          })
+          add("SYS // MIC ${if (d.vDown) "OFF" else "ON"}" to {
+            d.vDown = !d.vDown
+            cmdOpen = false
+          })
+          add("SYS // DEMO ${if (demoPreview) "OFF" else "ON"}" to {
+            demoPreview = !demoPreview
+            cmdOpen = false
+          })
+          listOf("dir", "av", "eq", "vol", "st", "pv").forEach { wid ->
+            add("FOCUS // ${wid.uppercase()}" to {
+              focusedWin = wid
+              cmdOpen = false
+            })
+          }
+          add("SYS // ЗАДАЧИ И ОЧЕРЕДЬ" to {
+            cmdOpen = false
+            jobsOpen = true
+          })
+          add("SYS // КЛАССИКА" to {
+            cmdOpen = false
+            exiting = true
+          })
+        }.filter { q.isEmpty() || it.first.uppercase().contains(q) }
+        Box(
+          Modifier.fillMaxSize()
+            .background(Color(0x9904070B))
+            .clickable { cmdOpen = false },
+          Alignment.TopCenter
+        ) {
+          Column(
+            Modifier.padding(top = 34.dp, start = 16.dp, end = 16.dp)
+              .widthIn(max = 460.dp)
+              .fillMaxWidth()
+              .background(Color(0xF0070C11))
+              .border(1.dp, DkCyn)
+              .clickable(enabled = false) {}
+              .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+          ) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+              Text("⌘K // COMMAND LAUNCHER", color = DkCyn, fontFamily = Mono,
+                fontSize = 8.sp, fontWeight = FontWeight.Bold)
+              Text("ESC ×", color = DkMut, fontFamily = Mono, fontSize = 7.sp,
+                modifier = Modifier.clickable { cmdOpen = false })
+            }
+            androidx.compose.foundation.text.BasicTextField(
+              value = cmdQuery,
+              onValueChange = { cmdQuery = it },
+              singleLine = true,
+              textStyle = androidx.compose.ui.text.TextStyle(
+                color = DkTxt, fontFamily = Mono, fontSize = 8.sp
+              ),
+              cursorBrush = androidx.compose.ui.graphics.SolidColor(DkAmb),
+              modifier = Modifier.fillMaxWidth()
+                .background(Color(0xFF0C131A))
+                .border(1.dp, DkAmb.copy(0.8f))
+                .padding(horizontal = 6.dp, vertical = 5.dp)
+            )
+            Column(
+              Modifier.fillMaxWidth().heightIn(max = 176.dp)
+                .verticalScroll(rememberScrollState()),
+              verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+              actions.forEach { (label, runAct) ->
+                Text(
+                  label,
+                  color = DkTxt,
+                  fontFamily = Mono,
+                  fontSize = 7.sp,
+                  maxLines = 1,
+                  softWrap = false,
+                  overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                  modifier = Modifier.fillMaxWidth()
+                    .background(Color(0xFF0E151D))
+                    .border(1.dp, DkBrd)
+                    .clickable { runAct() }
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                )
+              }
+            }
+          }
+        }
+      }
+      if (jobsOpen) {
+        val items = listOf(
+          "SYS // СТАТУС" to d.st.ifBlank { "IDLE" },
+          "LLM // МОДЕЛЬ" to d.selLlm.ifBlank { "AUTO" },
+          "MIC // КАНАЛ" to if (d.vDown) "СЛУШАЮ" else "ГОТОВ",
+          "3D-BOB // STL" to if (d.st.contains("3D") || d.st.contains("STL")) d.st else "ОЖИДАНИЕ",
+          "IMG-SD // РЕНДЕР" to if (d.st.contains("SD") || d.st.contains("IMG")) d.st else "ОЖИДАНИЕ",
+          "ОКНА // OPEN" to DeckHubNav.openTabs.joinToString(" ").ifBlank { "—" },
+          "ДОК // MIN" to DeckHubNav.minTabs.joinToString(" ").ifBlank { "—" }
+        )
+        Box(
+          Modifier.fillMaxSize()
+            .background(Color(0x6604070B))
+            .clickable { jobsOpen = false },
+          Alignment.TopEnd
+        ) {
+          Column(
+            Modifier.padding(top = 34.dp, end = 8.dp)
+              .width(232.dp)
+              .background(Color(0xF0070C11))
+              .border(1.dp, DkCyn)
+              .clickable(enabled = false) {}
+              .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+          ) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+              Text("ЗАДАЧИ И ОЧЕРЕДЬ", color = DkCyn, fontFamily = Mono,
+                fontSize = 7.5.sp, fontWeight = FontWeight.Bold)
+              Text("×", color = DkMut, fontFamily = Mono, fontSize = 8.sp,
+                modifier = Modifier.clickable { jobsOpen = false })
+            }
+            items.forEach { (k, v) ->
+              Row(
+                Modifier.fillMaxWidth()
+                  .background(Color(0xFF0C131A))
+                  .border(1.dp, DkBrd)
+                  .padding(horizontal = 5.dp, vertical = 3.dp),
+                Arrangement.spacedBy(6.dp),
+                Alignment.CenterVertically
+              ) {
+                Text(k, color = DkMut, fontFamily = Mono, fontSize = 5.8.sp, maxLines = 1)
+                Text(
+                  v,
+                  color = DkTxt,
+                  fontFamily = Mono,
+                  fontSize = 6.2.sp,
+                  maxLines = 1,
+                  softWrap = false,
+                  textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                  overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                  modifier = Modifier.weight(1f)
+                )
+              }
+            }
+            Row(
+              Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+              Arrangement.spacedBy(4.dp),
+              Alignment.CenterVertically
+            ) {
+              listOf("dir", "av", "eq", "vol", "st", "pv").forEach { wid ->
+                val actW = focusedWin == wid
+                Text(
+                  wid.uppercase(),
+                  color = if (actW) Color(0xFF0A0E12) else DkCyn,
+                  fontFamily = Mono,
+                  fontSize = 5.8.sp,
+                  fontWeight = if (actW) FontWeight.Bold else FontWeight.Normal,
+                  maxLines = 1,
+                  modifier = Modifier
+                    .background(if (actW) DkAmb else Color(0xFF0C131A))
+                    .border(1.dp, if (actW) DkAmb else DkBrd)
+                    .clickable { focusedWin = wid }
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                )
+              }
+            }
+            if (DeckHubNav.openTabs.isNotEmpty()) {
+              Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                Arrangement.spacedBy(4.dp),
+                Alignment.CenterVertically
+              ) {
+                DeckHubNav.openTabs.toList().forEach { oid ->
+                  Row(
+                    Modifier
+                      .background(Color(0xFF14181E))
+                      .border(1.dp, DkAmb.copy(0.85f))
+                      .clickable {
+                        jobsOpen = false
+                        DeckHubNav.slideId = oid
+                      }
+                      .padding(horizontal = 4.dp, vertical = 2.dp),
+                    Arrangement.spacedBy(4.dp),
+                    Alignment.CenterVertically
+                  ) {
+                    Text("● $oid", color = DkAmb, fontFamily = Mono, fontSize = 5.8.sp, maxLines = 1)
+                    Text("×", color = DkMut, fontFamily = Mono, fontSize = 6.2.sp,
+                      modifier = Modifier.clickable {
+                        DeckHubNav.openTabs.remove(oid)
+                        if (DeckHubNav.slideId == oid) {
+                          DeckHubNav.slideId = DeckHubNav.openTabs.lastOrNull().orEmpty()
+                        }
+                      })
+                  }
+                }
+              }
+            }
+            if (DeckHubNav.minTabs.isNotEmpty()) {
+              Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                Arrangement.spacedBy(4.dp),
+                Alignment.CenterVertically
+              ) {
+                DeckHubNav.minTabs.toList().forEach { mid ->
+                  Text(
+                    "↗ $mid",
+                    color = DkTxt,
+                    fontFamily = Mono,
+                    fontSize = 5.8.sp,
+                    maxLines = 1,
+                    modifier = Modifier
+                      .background(Color(0xFF0E1720))
+                      .border(1.dp, DkCyn)
+                      .clickable {
+                        DeckHubNav.minTabs.remove(mid)
+                        if (mid !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(mid)
+                        jobsOpen = false
+                        DeckHubNav.slideId = mid
+                      }
+                      .padding(horizontal = 4.dp, vertical = 2.dp)
+                  )
+                }
+              }
+            }
+            Row(
+              Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+              Arrangement.spacedBy(4.dp),
+              Alignment.CenterVertically
+            ) {
+              DeckKey("ТЕРМИНАЛ 09", border = DkAmb, textCol = DkAmb) {
+                jobsOpen = false
+                sel = "09"
+                DeckHubNav.lastSel = "09"
+                DeckHubNav.slideId = "09"
+              }
+              DeckKey("СОХР. СЕССИЮ", border = DkAmb, textCol = DkAmb) {
+                d.sp.edit()
+                  .putString("os_open_tabs", DeckHubNav.openTabs.joinToString(","))
+                  .putString("os_min_tabs", DeckHubNav.minTabs.joinToString(","))
+                  .apply()
+              }
+              DeckKey("ВОССТ. СЕССИЮ", border = DkCyn, textCol = DkCyn) {
+                val savedOpen = d.sp.getString("os_open_tabs", "").orEmpty()
+                  .split(",").filter { it in deckSlideOrder }.distinct()
+                val savedMin = d.sp.getString("os_min_tabs", "").orEmpty()
+                  .split(",").filter { it in deckSlideOrder && it !in savedOpen }.distinct()
+                DeckHubNav.openTabs.clear()
+                DeckHubNav.openTabs.addAll(savedOpen)
+                DeckHubNav.minTabs.clear()
+                DeckHubNav.minTabs.addAll(savedMin)
+                DeckHubNav.slideId = savedOpen.firstOrNull().orEmpty()
+                jobsOpen = false
+              }
+              if (DeckHubNav.openTabs.isNotEmpty() || DeckHubNav.minTabs.isNotEmpty()) {
+                DeckKey("БЕЗ ДУБЛЕЙ", border = DkCyn, textCol = DkCyn) {
+                  val uniqOpen = DeckHubNav.openTabs.distinct()
+                  val uniqMin = DeckHubNav.minTabs.distinct().filter { it !in uniqOpen }
+                  DeckHubNav.openTabs.clear()
+                  DeckHubNav.openTabs.addAll(uniqOpen)
+                  DeckHubNav.minTabs.clear()
+                  DeckHubNav.minTabs.addAll(uniqMin)
+                }
+              }
+              if (DeckHubNav.openTabs.size > 1 || DeckHubNav.minTabs.size > 1) {
+                DeckKey("СОРТ 01–09", border = DkAmb, textCol = DkAmb) {
+                  val sortedOpen = deckSlideOrder.filter { it in DeckHubNav.openTabs }
+                  val sortedMin = deckSlideOrder.filter { it in DeckHubNav.minTabs }
+                  DeckHubNav.openTabs.clear()
+                  DeckHubNav.openTabs.addAll(sortedOpen)
+                  DeckHubNav.minTabs.clear()
+                  DeckHubNav.minTabs.addAll(sortedMin)
+                }
+              }
+              if (DeckHubNav.openTabs.isNotEmpty() || DeckHubNav.minTabs.isNotEmpty()) {
+                DeckKey("ИНВЕРТ 01–09", border = DkCyn, textCol = DkCyn) {
+                  val wasOpen = DeckHubNav.openTabs.toList()
+                  val wasMin = DeckHubNav.minTabs.toList()
+                  DeckHubNav.openTabs.clear()
+                  DeckHubNav.minTabs.clear()
+                  wasMin.forEach { if (it !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(it) }
+                  wasOpen.forEach { if (it !in DeckHubNav.minTabs) DeckHubNav.minTabs.add(it) }
+                  DeckHubNav.slideId = DeckHubNav.openTabs.firstOrNull().orEmpty()
+                  jobsOpen = false
+                }
+              }
+              if (DeckHubNav.minTabs.size < deckSlideOrder.size) {
+                DeckKey("СВЕРНУТЬ 01–09", border = DkAmb, textCol = DkAmb) {
+                  deckSlideOrder.forEach { mid ->
+                    DeckHubNav.openTabs.remove(mid)
+                    if (mid !in DeckHubNav.minTabs) DeckHubNav.minTabs.add(mid)
+                  }
+                  DeckHubNav.slideId = ""
+                  jobsOpen = false
+                }
+              }
+              if (DeckHubNav.openTabs.size < deckSlideOrder.size) {
+                DeckKey("ОТКРЫТЬ 01–09", border = DkCyn, textCol = DkCyn) {
+                  deckSlideOrder.forEach { oid ->
+                    DeckHubNav.minTabs.remove(oid)
+                    if (oid !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(oid)
+                  }
+                  jobsOpen = false
+                  DeckHubNav.slideId = sel
+                }
+              }
+              if (DeckHubNav.openTabs.isNotEmpty()) {
+                DeckKey("MIN ВСЕ", border = DkCyn, textCol = DkCyn) {
+                  DeckHubNav.openTabs.toList().forEach { oid ->
+                    if (oid !in DeckHubNav.minTabs) DeckHubNav.minTabs.add(oid)
+                  }
+                  DeckHubNav.openTabs.clear()
+                  DeckHubNav.slideId = ""
+                }
+              }
+              if (DeckHubNav.openTabs.size >= 2) {
+                DeckKey("×OPEN", border = DkAmb, textCol = DkAmb) {
+                  DeckHubNav.openTabs.clear()
+                  DeckHubNav.slideId = ""
+                }
+              }
+              if (DeckHubNav.openTabs.isNotEmpty() && DeckHubNav.minTabs.isNotEmpty()) {
+                DeckKey("ЗАКРЫТЬ ВСЁ", border = DkAmb, textCol = DkAmb) {
+                  DeckHubNav.openTabs.clear()
+                  DeckHubNav.minTabs.clear()
+                  DeckHubNav.slideId = ""
+                  jobsOpen = false
+                }
+              }
+              if (DeckHubNav.minTabs.isNotEmpty()) {
+                DeckKey("↗ ВСЕ", border = DkCyn, textCol = DkCyn) {
+                  val firstMin = DeckHubNav.minTabs.first()
+                  DeckHubNav.minTabs.toList().forEach { mid ->
+                    if (mid !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(mid)
+                  }
+                  DeckHubNav.minTabs.clear()
+                  jobsOpen = false
+                  DeckHubNav.slideId = firstMin
+                }
+              }
+              if (DeckHubNav.minTabs.isNotEmpty()) {
+                DeckKey("СБРОС MIN", border = DkCyn, textCol = DkCyn) {
+                  DeckHubNav.minTabs.clear()
+                }
+              }
+            }
+          }
+        }
+      }
 }
