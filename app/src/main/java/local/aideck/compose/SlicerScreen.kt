@@ -28,25 +28,6 @@ fun SlicerWindow(onClose: () -> Unit) {
   var pitch by remember { mutableFloatStateOf(0.68f) }
   var stepPct by remember { mutableFloatStateOf(1f) }
   var playHead by remember { mutableStateOf(false) }
-  val segLens = remember(segs) {
-    val arr = FloatArray(segs.size)
-    var acc = 0f
-    for (i in segs.indices) {
-      val g = segs[i]
-      val d = kotlin.math.hypot(g[2] - g[0], g[3] - g[1]).coerceAtLeast(0.05f)
-      acc += d
-      arr[i] = acc
-    }
-    arr
-  }
-  val totalMm = segLens.lastOrNull() ?: 0f
-  LaunchedEffect(playHead, curLay, totalMm) {
-    while (playHead && totalMm > 0.1f) {
-      kotlinx.coroutines.delay(24L)
-      val dPct = (1.6f / totalMm).coerceIn(0.002f, 0.025f)
-      stepPct = if (stepPct >= 0.998f) 0.005f else (stepPct + dPct).coerceAtMost(1f)
-    }
-  }
   var posX by remember { mutableFloatStateOf(90f) }
   var posY by remember { mutableFloatStateOf(90f) }
   var supOn by remember { mutableStateOf(false) }
@@ -80,6 +61,25 @@ fun SlicerWindow(onClose: () -> Unit) {
   var curLay by remember { mutableIntStateOf(0) }
   var layZ by remember { mutableFloatStateOf(0f) }
   var segs by remember { mutableStateOf<List<FloatArray>>(emptyList()) }
+  val segLens = remember(segs) {
+    val arr = FloatArray(segs.size)
+    var acc = 0f
+    for (i in segs.indices) {
+      val g = segs[i]
+      val d = kotlin.math.hypot(g[2] - g[0], g[3] - g[1]).coerceAtLeast(0.05f)
+      acc += d
+      arr[i] = acc
+    }
+    arr
+  }
+  val totalMm = segLens.lastOrNull() ?: 0f
+  LaunchedEffect(playHead, curLay, totalMm) {
+    while (playHead && totalMm > 0.1f) {
+      kotlinx.coroutines.delay(24L)
+      val dPct = (1.6f / totalMm).coerceIn(0.002f, 0.025f)
+      stepPct = if (stepPct >= 0.998f) 0.005f else (stepPct + dPct).coerceAtMost(1f)
+    }
+  }
   var kinds by remember { mutableStateOf<List<String>>(emptyList()) }
   var info by remember { mutableStateOf("ВЫБЕРИ ДЕТАЛЬ И НАЖМИ НАРЕЗАТЬ") }
   LaunchedEffect(SlicerNav.file) {
@@ -285,7 +285,7 @@ fun SlicerWindow(onClose: () -> Unit) {
             drawRect(Color(0xFFD6DCE2), Offset(hx - cw * 0.5f, hy - ch - 3.dp.toPx()), androidx.compose.ui.geometry.Size(cw, ch))
             drawRect(Color(0xFF232931), Offset(hx - cw * 0.34f, hy - ch + 1.dp.toPx()), androidx.compose.ui.geometry.Size(cw * 0.68f, ch * 0.58f))
             drawCircle(DkCyn, 1.8.dp.toPx(), Offset(hx, hy - ch * 0.56f))
-            val tip = Path().apply {
+            val tip = androidx.compose.ui.graphics.Path().apply {
               moveTo(hx - 3.dp.toPx(), hy - 3.dp.toPx())
               lineTo(hx + 3.dp.toPx(), hy - 3.dp.toPx())
               lineTo(hx, hy)
