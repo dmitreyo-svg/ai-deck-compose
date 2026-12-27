@@ -60,6 +60,13 @@ private fun CutFrame(
 fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
   var sel by remember { mutableStateOf(DeckHubNav.lastSel) }
   var entered by remember { mutableStateOf(false) }
+  var exiting by remember { mutableStateOf(false) }
+  LaunchedEffect(exiting) {
+    if (exiting) {
+      kotlinx.coroutines.delay(190L)
+      onClassic()
+    }
+  }
   LaunchedEffect(Unit) { exiting = false; entered = true }
   val openP by androidx.compose.animation.core
     .animateFloatAsState(
