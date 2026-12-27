@@ -91,9 +91,8 @@ fun WebWindow(d: DeckState, onClose: () -> Unit) {
       DeckKey("←") { back.lastOrNull()?.let { back = back.dropLast(1); loadPage(it, false) } }
       DeckKey("↻") { loadPage(WebNav.url, false) }
       DeckKey("КОП.") {
-        val cm = d.ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val cm = androidx.compose.ui.platform.LocalContext.current.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         cm.setPrimaryClip(android.content.ClipData.newPlainText("url", WebNav.url))
-        st = "URL СКОПИРОВАН"
       }
       DeckKey("БРАУЗЕР ↗", Modifier.weight(1f), DkAmb, DkAmb) {
         val u = WebNav.url.trim()
