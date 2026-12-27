@@ -12,6 +12,7 @@
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
     </queries>
+        <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:label="AI-Deck v2"
         android:icon="@mipmap/ic_launcher"

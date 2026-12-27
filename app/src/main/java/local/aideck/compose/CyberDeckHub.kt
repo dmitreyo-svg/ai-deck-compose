@@ -1,4 +1,6 @@
 package local.aideck.compose
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.drawWithContent
@@ -146,7 +148,7 @@ private fun DeckFreeWindow(
       }
       .then(
         if (locked) Modifier else Modifier.pointerInput(pfx, locked) {
-          androidx.compose.foundation.gestures.detectDragGestures(
+          detectDragGestures(
             onDragEnd = { save() },
             onDrag = { ch, drag ->
               ch.consume()
@@ -189,7 +191,7 @@ private fun DeckFreeWindow(
               .remove("${pfx}w").remove("${pfx}h").apply()
           }
           .pointerInput(pfx, locked) {
-            androidx.compose.foundation.gestures.detectDragGestures(
+            detectDragGestures(
               onDragEnd = { save() },
               onDrag = { ch, drag ->
                 ch.consume()
@@ -319,6 +321,55 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           }
           fromScroll = false
         }
+        val detView = androidx.compose.ui.platform.LocalView.current
+        LaunchedEffect(dirScroll, stepPx) {
+          var prevDet = -1
+          var lastTickAt = 0L
+          val vib = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            (detView.context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE)
+              as? android.os.VibratorManager)?.defaultVibrator
+          } else {
+            @Suppress("DEPRECATION")
+            detView.context.getSystemService(android.content.Context.VIBRATOR_SERVICE)
+              as? android.os.Vibrator
+          }
+          androidx.compose.runtime.snapshotFlow {
+            val frac = if (dirScroll.maxValue > 0) dirScroll.value.toFloat() / dirScroll.maxValue else 0f
+            kotlin.math.round(frac * deckSlideOrder.lastIndex).toInt()
+              .coerceIn(0, deckSlideOrder.lastIndex)
+          }.collect { det ->
+            if (prevDet != -1 && det != prevDet) {
+              val now = android.os.SystemClock.uptimeMillis()
+              val dt = (now - lastTickAt).coerceAtLeast(1L)
+              if (dt >= 24L) {
+                lastTickAt = now
+                val scale = (0.38f + (70f / dt.toFloat()) * 0.45f).coerceIn(0.38f, 0.92f)
+                val atEdge = det == 0 || det == deckSlideOrder.lastIndex
+                val prim = if (atEdge) {
+                  android.os.VibrationEffect.Composition.PRIMITIVE_THUD
+                } else {
+                  android.os.VibrationEffect.Composition.PRIMITIVE_TICK
+                }
+                val played = if (
+                  android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
+                  vib != null &&
+                  vib.areAllPrimitivesSupported(prim)
+                ) {
+                  vib.vibrate(
+                    android.os.VibrationEffect.startComposition()
+                      .addPrimitive(prim, if (atEdge) 0.95f else scale)
+                      .compose()
+                  )
+                  true
+                } else false
+                if (!played) {
+                  detView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                }
+              }
+            }
+            prevDet = det
+          }
+        }
         LaunchedEffect(dirScroll.isScrollInProgress) {
           if (!dirScroll.isScrollInProgress && stepPx > 1f) {
             val frac = if (dirScroll.maxValue > 0) dirScroll.value.toFloat() / dirScroll.maxValue else 0f
@@ -402,7 +453,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
       }
       val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
       LaunchedEffect(sel) {
-        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        if (!fromScroll) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
       }
       val pGlitch = remember { androidx.compose.animation.core.Animatable(0f) }
       LaunchedEffect(sel) {
