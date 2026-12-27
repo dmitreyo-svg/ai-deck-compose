@@ -133,12 +133,23 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
             Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(3.dp)
           ) {
-            deckSlideOrder.forEach { id ->
+            val selIdx = deckSlideOrder.indexOf(sel).coerceAtLeast(0)
+          deckSlideOrder.forEachIndexed { rIdx, id ->
+            val dRow = (rIdx - selIdx).toFloat()
+            val aRow = kotlin.math.abs(dRow).coerceAtMost(4f)
               val act = sel == id
               val bg = if (act) DkAmb.copy(0.24f) else Color(0xFF10151B)
               val lbl = if (isLand) (deckSlideTitles[id] ?: id) else id
               Row(
-                Modifier.fillMaxWidth().background(bg)
+                Modifier.fillMaxWidth()
+                .graphicsLayer {
+                  val sc = if (rIdx == selIdx) 1.03f else (1f - aRow * 0.035f)
+                  scaleX = sc; scaleY = sc
+                  rotationX = (-dRow * 7f).coerceIn(-24f, 24f)
+                  alpha = (1f - aRow * 0.11f).coerceIn(0.45f, 1f)
+                  cameraDistance = 14f * density
+                }
+                .background(bg)
                   .border(1.dp, if (act) DkAmb else DkBrd)
                   .clickable {
                     sel = id

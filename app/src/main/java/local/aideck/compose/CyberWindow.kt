@@ -26,12 +26,19 @@ fun CyberOverlayWindow(
 ) {
   var minimized by remember { mutableStateOf(false) }
   var appeared by remember { mutableStateOf(false) }
+  var closing by remember { mutableStateOf(false) }
+  LaunchedEffect(closing) {
+    if (closing) {
+      kotlinx.coroutines.delay(210L)
+      onClose()
+    }
+  }
   var offX by remember { mutableFloatStateOf(0f) }
   var offY by remember { mutableFloatStateOf(0f) }
   val isLand = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
   LaunchedEffect(Unit) { appeared = true }
   val openAnim by animateFloatAsState(
-    targetValue = if (appeared && !minimized) 1f else 0f,
+    targetValue = if (appeared && !minimized && !closing) 1f else 0f,
     animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
     label = "cyberWin"
   )
@@ -56,10 +63,25 @@ fun CyberOverlayWindow(
       Modifier.fillMaxSize()
         .offset { IntOffset(offX.roundToInt(), offY.roundToInt()) }
         .graphicsLayer {
-          val s = 0.90f + 0.10f * openAnim
-          scaleX = s; scaleY = s; alpha = openAnim.coerceIn(0f, 1f)
+          val tr = (1f - openAnim).coerceIn(0f, 1f)
+          scaleX = 0.92f + 0.08f * openAnim
+          scaleY = 0.14f + 0.86f * openAnim
+          translationX = kotlin.math.sin(tr * 26f) * tr * 22f
+          alpha = openAnim.coerceIn(0f, 1f)
+          cameraDistance = 16f * density
         }
     ) {
+      val gTr = (1f - openAnim).coerceIn(0f, 1f)
+      if (gTr > 0.06f && gTr < 0.92f) {
+        Canvas(Modifier.matchParentSize()) {
+          val st = Stroke(2.dp.toPx())
+          val dx = gTr * 14.dp.toPx()
+          drawRect(Color(0x66FF2A54),
+            androidx.compose.ui.geometry.Offset(-dx, 0f), size, style = st)
+          drawRect(Color(0x6646F2FF),
+            androidx.compose.ui.geometry.Offset(dx, 0f), size, style = st)
+        }
+      }
       Canvas(Modifier.matchParentSize()) {
         val cut = 14.dp.toPx()
         val p = Path().apply {
@@ -100,7 +122,7 @@ fun CyberOverlayWindow(
           content()
         }
         Row(Modifier.fillMaxWidth(), Arrangement.End) {
-          DeckKey("C  ЗАКР.", border = accent, textCol = accent) { onClose() }
+          DeckKey("C  ЗАКР.", border = accent, textCol = accent) { closing = true }
         }
       }
     }
