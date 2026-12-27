@@ -164,6 +164,20 @@ fun NativeDeckScreen() {
     CyberOverviewPane(d) { DeckHubNav.overview = false }
     return
   }
+  var prevJobSt by remember { mutableStateOf(d.st) }
+  LaunchedEffect(d.st) {
+    val was = prevJobSt.uppercase()
+    val now = d.st.uppercase()
+    val done = now.contains("ГОТОВ") || now.contains("IDLE")
+    if (done && was != now) {
+      if (was.contains("3D") || was.contains("BOB") || was.contains("STL")) {
+        DeckHubNav.slideId = "03"
+      } else if (was.contains("SD") || was.contains("IMG") || was.contains("ГЕНЕР")) {
+        DeckHubNav.slideId = "04"
+      }
+    }
+    prevJobSt = d.st
+  }
   val winIdx = if (WebNav.open) 2 else if (SlicerNav.open) 1 else 0
   if (winIdx > 0) {
     Box(Modifier.fillMaxSize()) {

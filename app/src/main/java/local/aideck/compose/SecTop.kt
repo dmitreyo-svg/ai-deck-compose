@@ -32,6 +32,7 @@ fun SecTop(d: DeckState) {
     ActivityResultContracts.RequestPermission()
   ) { ok -> d.st = if (ok) "ГОТОВ" else "НЕТ MIC" }
   val ramLow = Regex("^([0-9.]+)G").find(d.badge)
+  DeckKey("ОБЗОР", border = DkCyn, textCol = DkCyn) { DeckHubNav.overview = true }
     ?.groupValues?.get(1)?.toFloatOrNull()
     ?.let { it < 2.6f } ?: false
   val hot = Regex("([0-9]+)°C").find(d.badge)
