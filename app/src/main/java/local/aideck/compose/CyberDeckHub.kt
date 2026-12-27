@@ -1,5 +1,4 @@
 package local.aideck.compose
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.drawWithContent
@@ -79,7 +78,7 @@ private fun DeckBarStrip(tint: Color, mod: Modifier = Modifier) {
 private fun DeckStatusBanner(sel: String, st: String, text: String, progress: Float) {
   Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(Color(0xFF0B1014)).border(1.dp, DkBrd)) {
     Box(Modifier.width(18.dp).fillMaxHeight().background(Color(0xFFD5DCE2)), Alignment.Center) {
-      Text("AT // ${sel}_32", color = Color(0xFF0B1014), fontFamily = Mono, fontSize = 5.5.sp,
+      Text("AT // $sel", color = Color(0xFF0B1014), fontFamily = Mono, fontSize = 5.5.sp,
         fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
         modifier = Modifier.requiredWidth(56.dp).graphicsLayer { rotationZ = -90f })
     }
@@ -190,6 +189,9 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
             modifier = Modifier.weight(1f).background(DkAmb).padding(5.dp, 2.dp))
         }
         val selIdx = deckSlideOrder.indexOf(sel).coerceAtLeast(0)
+        val dirScroll = rememberScrollState()
+        val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
+        LaunchedEffect(selIdx) { dirScroll.animateScrollTo(((selIdx - 2).coerceAtLeast(0) * stepPx).toInt()) }
         Column(
           Modifier.fillMaxWidth().weight(1f)
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -199,7 +201,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
                 0f to Color.Transparent, 0.09f to Color.Black, 0.88f to Color.Black, 1f to Color.Transparent
               ), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }
-            .verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 12.dp),
+            .verticalScroll(dirScroll).padding(top = 4.dp, bottom = 12.dp),
           verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
           deckSlideOrder.forEachIndexed { idx, id ->
@@ -318,42 +320,6 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           }
         }
       }
-      val horizDir: @Composable ColumnScope.() -> Unit = {
-        val hScroll = rememberScrollState()
-        val hIdx = deckSlideOrder.indexOf(sel).coerceAtLeast(0)
-        val hStepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 76.dp.toPx() }
-        LaunchedEffect(hIdx) { hScroll.animateScrollTo(((hIdx - 1).coerceAtLeast(0) * hStepPx).toInt()) }
-        Row(
-          Modifier.fillMaxWidth()
-            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-            .drawWithContent {
-              drawContent()
-              drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(
-                0f to Color.Transparent, 0.06f to Color.Black, 0.94f to Color.Black, 1f to Color.Transparent
-              ), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-            }
-            .horizontalScroll(hScroll),
-          horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-          deckSlideOrder.forEach { id ->
-            val act = id == sel
-            Row(
-              Modifier.background(if (act) DkAmb else Color(0xFF10151B))
-                .border(1.dp, if (act) DkAmb else DkBrd)
-                .clickable { if (sel == id) DeckHubNav.slideId = id else { sel = id; DeckHubNav.lastSel = id } }
-                .padding(horizontal = 7.dp, vertical = 5.dp),
-              Arrangement.spacedBy(4.dp), Alignment.CenterVertically
-            ) {
-              DeckTabIcon(id, if (act) Color(0xFF0A0E12) else DkCyn)
-              Text("$id ${shortNames[id] ?: ""}",
-                color = if (act) Color(0xFF0A0E12) else DkTxt,
-                fontFamily = Mono, fontSize = 6.5.sp,
-                fontWeight = if (act) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 1, softWrap = false)
-            }
-          }
-        }
-      }
       if (isLand) {
         Row(
           Modifier.fillMaxWidth().weight(1f),
@@ -377,7 +343,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               horizontalArrangement = Arrangement.spacedBy(6.dp),
               verticalAlignment = Alignment.Top
             ) {
-              CutFrame(DkCyn, Modifier.width(102.dp), midCard)
+              CutFrame(DkCyn, Modifier.width(102.dp).height(198.dp), midCard)
               Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("SYS // $sel · ${d.st.take(10)}", color = DkCyn,
                   fontFamily = Mono, fontSize = 6.sp, maxLines = 1)
@@ -397,11 +363,11 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         }
       } else {
         Row(
-          Modifier.fillMaxWidth(),
+          Modifier.fillMaxWidth().height(198.dp),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
           verticalAlignment = Alignment.Top
         ) {
-          CutFrame(DkCyn, Modifier.width(102.dp), midCard)
+          CutFrame(DkCyn, Modifier.width(102.dp).fillMaxHeight(), midCard)
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("SYS // $sel · ${d.st.take(10)}", color = DkCyn,
               fontFamily = Mono, fontSize = 6.sp, maxLines = 1)
@@ -409,8 +375,23 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               if (d.vDown) 0.72f else 0.18f)
           }
         }
-        CutFrame(DkAmb, Modifier.fillMaxWidth(), horizDir)
-        CutFrame(DkAmb, Modifier.fillMaxWidth().weight(1f), previewPane)
+        CutFrame(
+          DkAmb,
+          Modifier.fillMaxWidth().weight(0.52f).graphicsLayer {
+            rotationY = 9f * openP
+            cameraDistance = 16f * density
+          },
+          dirList
+        )
+        CutFrame(
+          DkAmb,
+          Modifier.fillMaxWidth().weight(0.48f).graphicsLayer {
+            rotationY = -7f * openP
+            rotationX = 4f * openP
+            cameraDistance = 16f * density
+          },
+          previewPane
+        )
       }
     }
   }
