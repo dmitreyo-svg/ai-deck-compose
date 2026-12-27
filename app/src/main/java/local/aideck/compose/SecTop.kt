@@ -32,7 +32,6 @@ fun SecTop(d: DeckState) {
     ActivityResultContracts.RequestPermission()
   ) { ok -> d.st = if (ok) "ГОТОВ" else "НЕТ MIC" }
   val ramLow = Regex("^([0-9.]+)G").find(d.badge)
-  DeckKey("ОБЗОР", border = DkCyn, textCol = DkCyn) { DeckHubNav.overview = true }
     ?.groupValues?.get(1)?.toFloatOrNull()
     ?.let { it < 2.6f } ?: false
   val hot = Regex("([0-9]+)°C").find(d.badge)
@@ -43,6 +42,7 @@ fun SecTop(d: DeckState) {
       .background(DkPan, tagShape(10f))
       .border(1.dp, DkAmbDim, tagShape(10f))
       .drawBehind {
+    DeckKey("ОБЗОР", border = DkCyn, textCol = DkCyn) { DeckHubNav.overview = true }
         drawRect(
           androidx.compose.ui.graphics.Color(0xFFC4E86B),
           size = Size(4.dp.toPx(), size.height)
