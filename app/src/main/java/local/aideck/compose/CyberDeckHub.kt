@@ -123,15 +123,15 @@ private fun DeckFreeWindow(
   content: @Composable ColumnScope.() -> Unit
 ) {
   val pfx = "fw_${if (isLand) "L" else "P"}_${id}_"
-  var fx by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}x", defX)) }
-  var fy by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}y", defY)) }
-  var fw by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}w", defW)) }
-  var fh by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}h", defH)) }
+  var fx by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}x", defX).coerceIn(0f, 0.88f)) }
+  var fy by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}y", defY).coerceIn(0f, 0.94f)) }
+  var fw by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}w", defW).coerceIn(0.12f, 1f)) }
+  var fh by remember(pfx, resetTick) { mutableFloatStateOf(sp.getFloat("${pfx}h", defH).coerceIn(0.05f, 1f)) }
   fun save() {
     val sx = (kotlin.math.round(fx * 50f) / 50f).coerceIn(0f, (1f - fw).coerceAtLeast(0f))
     val sy = (kotlin.math.round(fy * 50f) / 50f).coerceIn(0f, (1f - fh).coerceAtLeast(0f))
-    val sw = (kotlin.math.round(fw * 50f) / 50f).coerceIn(0.16f, 1f)
-    val sh = (kotlin.math.round(fh * 50f) / 50f).coerceIn(0.12f, 1f)
+    val sw = (kotlin.math.round(fw * 50f) / 50f).coerceIn(0.12f, 1f)
+    val sh = (kotlin.math.round(fh * 50f) / 50f).coerceIn(0.05f, 1f)
     fx = sx; fy = sy; fw = sw; fh = sh
     sp.edit().putFloat("${pfx}x", sx).putFloat("${pfx}y", sy)
       .putFloat("${pfx}w", sw).putFloat("${pfx}h", sh).apply()
@@ -195,8 +195,8 @@ private fun DeckFreeWindow(
               onDragEnd = { save() },
               onDrag = { ch, drag ->
                 ch.consume()
-                fw = (fw + drag.x / wPx).coerceIn(0.16f, 1f - fx)
-                fh = (fh + drag.y / hPx).coerceIn(0.12f, 1f - fy)
+                fw = (fw + drag.x / wPx).coerceIn(0.12f, (1f - fx).coerceAtLeast(0.12f))
+                fh = (fh + drag.y / hPx).coerceIn(0.05f, (1f - fy).coerceAtLeast(0.05f))
               }
             )
           },
@@ -316,7 +316,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         val dirScroll = rememberScrollState()
         val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
         LaunchedEffect(selIdx) {
-          if (!dirScroll.isScrollInProgress && !fromScroll) {
+          if (false && !dirScroll.isScrollInProgress && !fromScroll) {
             dirScroll.animateScrollTo(((selIdx - 2).coerceAtLeast(0) * stepPx).toInt())
           }
           fromScroll = false
@@ -345,26 +345,12 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
                 lastTickAt = now
                 val scale = (0.38f + (70f / dt.toFloat()) * 0.45f).coerceIn(0.38f, 0.92f)
                 val atEdge = det == 0 || det == deckSlideOrder.lastIndex
-                val prim = if (atEdge) {
-                  android.os.VibrationEffect.Composition.PRIMITIVE_THUD
-                } else {
-                  android.os.VibrationEffect.Composition.PRIMITIVE_TICK
+                val ms = if (atEdge) 22L else 12L
+                val amp = if (atEdge) 255 else (115 + (scale * 120f).toInt()).coerceIn(115, 235)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && vib != null) {
+                  vib.vibrate(android.os.VibrationEffect.createOneShot(ms, amp))
                 }
-                val played = if (
-                  android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
-                  vib != null &&
-                  vib.areAllPrimitivesSupported(prim)
-                ) {
-                  vib.vibrate(
-                    android.os.VibrationEffect.startComposition()
-                      .addPrimitive(prim, if (atEdge) 0.95f else scale)
-                      .compose()
-                  )
-                  true
-                } else false
-                if (!played) {
-                  detView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                }
+                detView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
               }
             }
             prevDet = det
@@ -431,9 +417,9 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
             modifier = Modifier.border(1.dp, DkAmb.copy(0.75f)).clickable { exiting = true }.padding(5.dp, 1.5.dp))
         }
       }
-      val midCard: @Composable ColumnScope.() -> Unit = {
+      val avOnlyCard: @Composable ColumnScope.() -> Unit = {
         val av = d.avBmp
-        val avMod = Modifier.fillMaxWidth().aspectRatio(1f).border(1.dp, DkCyn)
+        val avMod = Modifier.fillMaxSize().border(1.dp, DkCyn)
         if (av != null) {
           Image(av.asImageBitmap(), null, avMod, contentScale = ContentScale.Crop)
         } else {
@@ -441,15 +427,23 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
             Text("HOLO", color = DkCyn, fontFamily = Mono, fontSize = 7.sp)
           }
         }
+      }
+      val eqOnlyCard: @Composable ColumnScope.() -> Unit = {
         RetroRadioEq(
           active = demoPreview || d.vDown || d.st.contains("ГОВОРИТ"),
           level = d.rms,
           tickerText = if (demoPreview) "PACIFIC DREAM 108.9" else if (d.vDown) d.prompt else d.reply.ifBlank { d.selLlm },
           roleTag = if (d.vDown) "LIVE // USER" else "LINK // AGENT",
-          modifier = Modifier.fillMaxWidth().height(62.dp)
+          modifier = Modifier.fillMaxSize()
         )
-        DeckKey(if (d.vDown) "СЛУШАЮ..." else "ГОЛОС",
-          Modifier.fillMaxWidth(), DkAmb, DkAmb) { d.vDown = !d.vDown }
+      }
+      val volOnlyCard: @Composable ColumnScope.() -> Unit = {
+        DeckKey(
+          if (d.vDown) "СЛУШАЮ..." else "ГОЛОС",
+          Modifier.fillMaxSize(),
+          DkAmb,
+          DkAmb
+        ) { d.vDown = !d.vDown }
       }
       val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
       LaunchedEffect(sel) {
@@ -574,8 +568,20 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         DeckFreeWindow(
           "av", d.sp, isLand, winLocked, resetTick,
           defX = if (isLand) 0.39f else 0.01f, defY = if (isLand) 0.04f else 0.01f,
-          defW = if (isLand) 0.16f else 0.32f, defH = if (isLand) 0.50f else 0.31f,
-          aw, ah, DkCyn, rotY = -7f * openP, content = midCard
+          defW = if (isLand) 0.16f else 0.32f, defH = if (isLand) 0.28f else 0.16f,
+          aw, ah, DkCyn, rotY = -7f * openP, content = avOnlyCard
+        )
+        DeckFreeWindow(
+          "eq", d.sp, isLand, winLocked, resetTick,
+          defX = if (isLand) 0.39f else 0.01f, defY = if (isLand) 0.34f else 0.18f,
+          defW = if (isLand) 0.16f else 0.32f, defH = if (isLand) 0.13f else 0.09f,
+          aw, ah, DkCyn, rotY = -8f * openP, content = eqOnlyCard
+        )
+        DeckFreeWindow(
+          "vol", d.sp, isLand, winLocked, resetTick,
+          defX = if (isLand) 0.39f else 0.01f, defY = if (isLand) 0.48f else 0.28f,
+          defW = if (isLand) 0.16f else 0.32f, defH = if (isLand) 0.07f else 0.05f,
+          aw, ah, DkAmb, rotY = -6f * openP, content = volOnlyCard
         )
         DeckFreeWindow(
           "st", d.sp, isLand, winLocked, resetTick,
