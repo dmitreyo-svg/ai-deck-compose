@@ -1,4 +1,5 @@
 package local.aideck.compose
+import detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -519,7 +520,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
 
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).then(
         if (!cursorOn) Modifier else Modifier.pointerInput(Unit) {
-          androidx.compose.foundation.gestures.detectTapGestures {
+          detectTapGestures {
             val hit = when {
               isLand && curX < 0.38f -> "dir"
               isLand && curX < 0.56f && curY < 0.33f -> "av"
@@ -1203,6 +1204,119 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           }
         }
       }
+      var clockTxt by remember { mutableStateOf("") }
+      LaunchedEffect(Unit) {
+        val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        while (true) {
+          clockTxt = fmt.format(java.util.Date())
+          kotlinx.coroutines.delay(15_000L)
+        }
+      }
+      Row(
+        Modifier.fillMaxWidth()
+          .background(Color(0xAA05090E))
+          .border(1.dp, DkBrd)
+          .padding(horizontal = 6.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text(
+          "WIN:${focusedWin.uppercase()} · ${if (tileMode) "ТАЙЛ" else "СВОБ"}${if (cursorOn) " · CUR" else ""}",
+          color = DkAmb,
+          fontFamily = Mono,
+          fontSize = 5.8.sp,
+          maxLines = 1,
+          modifier = Modifier.clickable {
+            tileMode = !tileMode
+            d.sp.edit().putBoolean("fw_tile", tileMode).apply()
+          }
+        )
+        Text(
+          "OPEN:${DeckHubNav.openTabs.size} MIN:${DeckHubNav.minTabs.size} · ${if (d.vDown) "MIC ON" else "MIC"}",
+          color = DkCyn,
+          fontFamily = Mono,
+          fontSize = 5.8.sp,
+          maxLines = 1,
+          modifier = Modifier.clickable {
+            jobsOpen = !jobsOpen
+            cmdOpen = false
+          }
+        )
+        Row(
+          Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(5.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            "⌖ CUR",
+            color = if (cursorOn) DkCyn else DkMut,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, if (cursorOn) DkCyn else DkBrd)
+              .clickable { cursorOn = !cursorOn }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            if (d.vDown) "● MIC" else "○ MIC",
+            color = if (d.vDown) DkCyn else DkMut,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, if (d.vDown) DkCyn else DkBrd)
+              .clickable { d.vDown = !d.vDown }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            "↗ $sel",
+            color = DkTxt,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, DkBrd)
+              .clickable {
+                DeckHubNav.minTabs.remove(sel)
+                if (sel !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(sel)
+                DeckHubNav.slideId = sel
+              }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            "⇄ $prevSel",
+            color = DkCyn,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, DkCyn.copy(0.65f))
+              .clickable {
+                val target = prevSel
+                sel = target
+                DeckHubNav.lastSel = target
+              }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(
+            "+MIN $sel",
+            color = DkAmb,
+            fontFamily = Mono,
+            fontSize = 5.6.sp,
+            maxLines = 1,
+            modifier = Modifier
+              .border(1.dp, DkAmb.copy(0.65f))
+              .clickable {
+                if (sel !in DeckHubNav.minTabs) DeckHubNav.minTabs.add(sel)
+                DeckHubNav.openTabs.remove(sel)
+              }
+              .padding(horizontal = 4.dp, vertical = 1.dp)
+          )
+          Text(clockTxt, color = DkTxt, fontFamily = Mono, fontSize = 5.8.sp, maxLines = 1,
+            modifier = Modifier.clickable { cmdOpen = !cmdOpen; jobsOpen = false; cmdQuery = "" })
+        }
+      }
 }
 
 @Composable
@@ -1328,117 +1442,4 @@ fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClos
       }
     }
   }
-      var clockTxt by remember { mutableStateOf("") }
-      LaunchedEffect(Unit) {
-        val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-        while (true) {
-          clockTxt = fmt.format(java.util.Date())
-          kotlinx.coroutines.delay(15_000L)
-        }
-      }
-      Row(
-        Modifier.fillMaxWidth()
-          .background(Color(0xAA05090E))
-          .border(1.dp, DkBrd)
-          .padding(horizontal = 6.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        Text(
-          "WIN:${focusedWin.uppercase()} · ${if (tileMode) "ТАЙЛ" else "СВОБ"}${if (cursorOn) " · CUR" else ""}",
-          color = DkAmb,
-          fontFamily = Mono,
-          fontSize = 5.8.sp,
-          maxLines = 1,
-          modifier = Modifier.clickable {
-            tileMode = !tileMode
-            d.sp.edit().putBoolean("fw_tile", tileMode).apply()
-          }
-        )
-        Text(
-          "OPEN:${DeckHubNav.openTabs.size} MIN:${DeckHubNav.minTabs.size} · ${if (d.vDown) "MIC ON" else "MIC"}",
-          color = DkCyn,
-          fontFamily = Mono,
-          fontSize = 5.8.sp,
-          maxLines = 1,
-          modifier = Modifier.clickable {
-            jobsOpen = !jobsOpen
-            cmdOpen = false
-          }
-        )
-        Row(
-          Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(5.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text(
-            "⌖ CUR",
-            color = if (cursorOn) DkCyn else DkMut,
-            fontFamily = Mono,
-            fontSize = 5.6.sp,
-            maxLines = 1,
-            modifier = Modifier
-              .border(1.dp, if (cursorOn) DkCyn else DkBrd)
-              .clickable { cursorOn = !cursorOn }
-              .padding(horizontal = 4.dp, vertical = 1.dp)
-          )
-          Text(
-            if (d.vDown) "● MIC" else "○ MIC",
-            color = if (d.vDown) DkCyn else DkMut,
-            fontFamily = Mono,
-            fontSize = 5.6.sp,
-            maxLines = 1,
-            modifier = Modifier
-              .border(1.dp, if (d.vDown) DkCyn else DkBrd)
-              .clickable { d.vDown = !d.vDown }
-              .padding(horizontal = 4.dp, vertical = 1.dp)
-          )
-          Text(
-            "↗ $sel",
-            color = DkTxt,
-            fontFamily = Mono,
-            fontSize = 5.6.sp,
-            maxLines = 1,
-            modifier = Modifier
-              .border(1.dp, DkBrd)
-              .clickable {
-                DeckHubNav.minTabs.remove(sel)
-                if (sel !in DeckHubNav.openTabs) DeckHubNav.openTabs.add(sel)
-                DeckHubNav.slideId = sel
-              }
-              .padding(horizontal = 4.dp, vertical = 1.dp)
-          )
-          Text(
-            "⇄ $prevSel",
-            color = DkCyn,
-            fontFamily = Mono,
-            fontSize = 5.6.sp,
-            maxLines = 1,
-            modifier = Modifier
-              .border(1.dp, DkCyn.copy(0.65f))
-              .clickable {
-                val target = prevSel
-                sel = target
-                DeckHubNav.lastSel = target
-              }
-              .padding(horizontal = 4.dp, vertical = 1.dp)
-          )
-          Text(
-            "+MIN $sel",
-            color = DkAmb,
-            fontFamily = Mono,
-            fontSize = 5.6.sp,
-            maxLines = 1,
-            modifier = Modifier
-              .border(1.dp, DkAmb.copy(0.65f))
-              .clickable {
-                if (sel !in DeckHubNav.minTabs) DeckHubNav.minTabs.add(sel)
-                DeckHubNav.openTabs.remove(sel)
-              }
-              .padding(horizontal = 4.dp, vertical = 1.dp)
-          )
-          Text(clockTxt, color = DkTxt, fontFamily = Mono, fontSize = 5.8.sp, maxLines = 1,
-            modifier = Modifier.clickable { cmdOpen = !cmdOpen; jobsOpen = false; cmdQuery = "" })
-        }
-      }
 }
