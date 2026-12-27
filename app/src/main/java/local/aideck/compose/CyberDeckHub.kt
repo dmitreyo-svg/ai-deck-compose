@@ -59,10 +59,17 @@ private fun CutFrame(
 fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
   var sel by remember { mutableStateOf(DeckHubNav.lastSel) }
   var entered by remember { mutableStateOf(false) }
+  var exiting by remember { mutableStateOf(false) }
+  LaunchedEffect(exiting) {
+    if (exiting) {
+      kotlinx.coroutines.delay(190L)
+      onClassic()
+    }
+  }
   LaunchedEffect(Unit) { entered = true }
   val openP by androidx.compose.animation.core
     .animateFloatAsState(
-      targetValue = if (entered) 1f else 0f,
+      targetValue = if (entered && !exiting) 1f else 0f,
       animationSpec = androidx.compose.animation.core
         .spring(dampingRatio = 0.80f, stiffness = 300f),
       label = "hub3dOpen"
@@ -107,7 +114,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
             DeckHubNav.slideId = sel
           }
           DeckKey("КЛАССИКА", border = DkAmb, textCol = DkAmb) {
-            onClassic()
+            exiting = true
           }
         }
       }
@@ -238,8 +245,16 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
 fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClose: () -> Unit) {
   var drag by remember { mutableFloatStateOf(0f) }
   val curIdx = deckSlideOrder.indexOf(id).coerceAtLeast(0)
+  val slideGlitch = remember {
+    androidx.compose.animation.core.Animatable(0f)
+  }
   LaunchedEffect(id) {
     DeckHubNav.lastSel = id
+    slideGlitch.snapTo(1f)
+    slideGlitch.animateTo(
+      0f,
+      androidx.compose.animation.core.tween(180)
+    )
     if (id in d.folded) d.tog(id)
   }
   Box(Modifier.fillMaxSize()) {
@@ -290,6 +305,19 @@ fun CyberTabSlideHost(d: DeckState, id: String, onPick: (String) -> Unit, onClos
             )
           }
       ) {
+        val sg = slideGlitch.value
+        if (sg > 0.04f) {
+          Canvas(Modifier.matchParentSize()) {
+            val st = Stroke(1.6.dp.toPx())
+            val dx = sg * 10.dp.toPx()
+            drawRect(Color(0x55FF2A54),
+              androidx.compose.ui.geometry.Offset(-dx, 0f),
+              size, style = st)
+            drawRect(Color(0x5546F2FF),
+              androidx.compose.ui.geometry.Offset(dx, 0f),
+              size, style = st)
+          }
+        }
         AnimatedContent(
           targetState = id,
           transitionSpec = {
