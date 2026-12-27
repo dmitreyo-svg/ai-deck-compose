@@ -228,18 +228,18 @@ fun RetroRadioEq(
   roleTag: String = "",
   modifier: Modifier = Modifier
 ) {
-  val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
+  val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq3d")
   val phase by inf.animateFloat(
     0f, 6.283185f,
     androidx.compose.animation.core.infiniteRepeatable(
-      androidx.compose.animation.core.tween(if (active) 900 else 2800,
+      androidx.compose.animation.core.tween(if (active) 880 else 2600,
         easing = androidx.compose.animation.core.LinearEasing)
-    ), label = "eqPhase"
+    ), label = "eq3dPhase"
   )
-  val bands = listOf("60HZ", "180", "500", "1KHZ", "4KHZ", "16K")
+  val bands = listOf("60HZ", "250", "1KHZ", "4KHZ", "16K")
   val sh = remember {
     GenericShape { sz, _ ->
-      val c = 14f; val stepX = sz.width * 0.78f; val stepY = sz.height * 0.42f
+      val c = 11f; val stepX = sz.width * 0.77f; val stepY = sz.height * 0.42f
       moveTo(c, 0f); lineTo(stepX - c, 0f); lineTo(stepX, c)
       lineTo(stepX, stepY - c); lineTo(sz.width - c, stepY); lineTo(sz.width, stepY + c)
       lineTo(sz.width, sz.height - c); lineTo(sz.width - c, sz.height)
@@ -247,30 +247,37 @@ fun RetroRadioEq(
     }
   }
   Column(
-    modifier.background(Color(0xFF04090C), sh)
+    modifier
+      .graphicsLayer {
+        rotationY = -11f
+        rotationX = 5f
+        cameraDistance = 12f * density
+      }
+      .background(Color(0xE604090C), sh)
       .border(1.5.dp, Color(0xFF9DFBFF), sh)
-      .padding(3.dp).border(0.8.dp, Color(0xFF52DCE6).copy(0.65f), sh)
-      .padding(horizontal = 6.dp, vertical = 3.dp),
+      .padding(2.5.dp)
+      .border(0.8.dp, Color(0xFF52DCE6).copy(0.68f), sh)
+      .padding(horizontal = 5.dp, vertical = 3.dp),
     verticalArrangement = Arrangement.spacedBy(1.dp)
   ) {
-    Column(Modifier.fillMaxWidth(0.76f), horizontalAlignment = Alignment.End) {
+    Column(Modifier.fillMaxWidth(0.75f), horizontalAlignment = Alignment.End) {
       Text(roleTag.ifBlank { "NOW PLAYING" }, color = Color(0xFFB7FCFF).copy(0.8f),
-        fontFamily = Mono, fontSize = 5.5.sp, maxLines = 1, softWrap = false)
+        fontFamily = Mono, fontSize = 5.sp, maxLines = 1, softWrap = false)
       val raw = tickerText.ifBlank { "PACIFIC DREAM" }.uppercase()
       val loop = "$raw   //   "
       val off = ((phase / 6.283185f) * loop.length).toInt() % loop.length
       val shown = if (raw.length > 11) (loop + loop).substring(off, off + 11) else raw
-      Text(shown, color = Color(0xFFF2FFFF), fontFamily = Mono, fontSize = 8.sp,
+      Text(shown, color = Color(0xFFF4FFFF), fontFamily = Mono, fontSize = 7.5.sp,
         fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp, maxLines = 1, softWrap = false,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
     Canvas(Modifier.fillMaxWidth().weight(1f)) {
-      val ds = 3.2.dp.toPx(); val dr = 0.85.dp.toPx()
+      val ds = 3.dp.toPx(); val dr = 0.8.dp.toPx()
       var dy = ds * 0.5f
       while (dy < size.height) {
         var dx = ds * 0.5f
         while (dx < size.width) {
-          drawRect(Color(0xFF0F262E).copy(0.7f),
+          drawRect(Color(0xFF102A33).copy(0.72f),
             androidx.compose.ui.geometry.Offset(dx, dy),
             androidx.compose.ui.geometry.Size(dr, dr))
           dx += ds
@@ -278,44 +285,52 @@ fun RetroRadioEq(
         dy += ds
       }
       val cols = 10; val rows = 10
-      val gx = 2.6.dp.toPx(); val gy = 1.5.dp.toPx()
-      val pad = 4.dp.toPx()
+      val gx = 2.4.dp.toPx(); val gy = 1.6.dp.toPx()
+      val pad = 3.dp.toPx()
       val cw = (size.width - pad * 2f - gx * (cols - 1)) / cols
       val ch = (size.height - gy * (rows - 1)) / rows
+      val depth = 1.4.dp.toPx()
       for (c in 0 until cols) {
-        val w1 = kotlin.math.sin(phase * 1.8f + c * 0.55f) * 0.5f + 0.5f
-        val w2 = kotlin.math.cos(phase * 2.5f - c * 0.8f) * 0.5f + 0.5f
-        val arch = (1f - kotlin.math.abs(c - 3.3f) / 6.2f).coerceIn(0.14f, 1f)
-        val amp = if (active) (0.35f + (w1 * 0.6f + w2 * 0.4f) * 0.65f + level * 0.2f)
-                  else (0.58f + w1 * 0.28f)
+        val w1 = kotlin.math.sin(phase * 1.9f + c * 0.55f) * 0.5f + 0.5f
+        val w2 = kotlin.math.cos(phase * 2.6f - c * 0.82f) * 0.5f + 0.5f
+        val arch = (1f - kotlin.math.abs(c - 3.3f) / 6.1f).coerceIn(0.16f, 1f)
+        val amp = if (active) (0.36f + (w1 * 0.6f + w2 * 0.4f) * 0.64f + level * 0.22f)
+                  else (0.60f + w1 * 0.26f)
         val lit = (amp * arch * rows).toInt().coerceIn(if (c == cols - 1) 1 else 2, rows)
         val x = pad + c * (cw + gx)
         for (r in 0 until lit) {
           val y = (rows - 1 - r) * (ch + gy)
           val white = r >= lit - 3
-          val col = when {
+          val face = when {
             white -> Color(0xFFF4FFFF)
             r >= lit - 5 -> Color(0xFF39C6D2)
             else -> Color(0xFF0E6873)
           }
+          val side = if (white) Color(0xFF91D8DF) else Color(0xFF073A42)
           if (white) {
-            drawRect(Color(0xFF7CF7FF).copy(0.26f),
+            drawRect(Color(0xFF7CF7FF).copy(0.28f),
               androidx.compose.ui.geometry.Offset(x - 1f, y - 0.8f),
-              androidx.compose.ui.geometry.Size(cw + 2f, ch + 1.6f))
+              androidx.compose.ui.geometry.Size(cw + depth + 2f, ch + 1.6f))
           }
-          val sk = ch * 0.28f
-          val seg = androidx.compose.ui.graphics.Path().apply {
+          val sk = ch * 0.26f
+          val front = androidx.compose.ui.graphics.Path().apply {
             moveTo(x, y); lineTo(x + cw, y + sk)
             lineTo(x + cw, y + ch + sk * 0.4f); lineTo(x, y + ch - sk * 0.4f); close()
           }
-          drawPath(seg, col)
+          val extrude = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x + cw, y + sk); lineTo(x + cw + depth, y + sk - depth * 0.45f)
+            lineTo(x + cw + depth, y + ch + sk * 0.4f - depth * 0.45f)
+            lineTo(x + cw, y + ch + sk * 0.4f); close()
+          }
+          drawPath(extrude, side)
+          drawPath(front, face)
         }
       }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp), Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), Arrangement.SpaceBetween) {
       bands.forEach { b ->
         Text(b, color = Color(0xFFBDFDFF).copy(0.85f), fontFamily = Mono,
-          fontSize = 5.sp, maxLines = 1, softWrap = false)
+          fontSize = 4.5.sp, maxLines = 1, softWrap = false)
       }
     }
   }
