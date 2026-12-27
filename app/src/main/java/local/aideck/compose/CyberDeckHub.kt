@@ -1,4 +1,5 @@
 package local.aideck.compose
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.drawWithContent
@@ -251,110 +252,107 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
         DeckKey(if (d.vDown) "СЛУШАЮ..." else "ГОЛОС",
           Modifier.width(88.dp), DkAmb, DkAmb) { d.vDown = !d.vDown }
       }
-      val dosGlitch = remember { androidx.compose.animation.core.Animatable(0f) }
+      val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
       LaunchedEffect(sel) {
-        dosGlitch.snapTo(1f)
-        dosGlitch.animateTo(0f, androidx.compose.animation.core.tween(190))
+        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
       }
-      val dossierCard: @Composable ColumnScope.() -> Unit = {
-        val dg = dosGlitch.value
-        val nodeTitle = deckSlideTitles[sel] ?: "NODE $sel"
-        Row(
-          Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Box(Modifier.width(4.dp).height(10.dp).background(Color(0xFFD5DCE2)))
-          Text("DOSSIER // $sel · ${shortNames[sel] ?: "SYS"}",
-            color = DkAmb, fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
-          Text(if (d.vDown) "LIVE" else "READY",
-            color = DkCyn, fontFamily = Mono, fontSize = 6.5.sp,
-            modifier = Modifier.border(1.dp, DkCyn.copy(0.7f))
-              .padding(horizontal = 4.dp, vertical = 1.dp))
+      val pGlitch = remember { androidx.compose.animation.core.Animatable(0f) }
+      LaunchedEffect(sel) {
+        pGlitch.snapTo(1f)
+        pGlitch.animateTo(0f, androidx.compose.animation.core.tween(210))
+      }
+      val previewPane: @Composable ColumnScope.() -> Unit = {
+        val pg = pGlitch.value
+        val nTitle = deckSlideTitles[sel] ?: "NODE $sel"
+        val hint = when (sel) {
+          "01" -> "LLM: ${d.selLlm.ifBlank { "AUTO" }} · ${d.badge}"
+          "02" -> "CHAT/TTS: ${d.reply.ifBlank { "ОЖИДАНИЕ" }.take(32)}"
+          "03" -> "3D-BOB: .PIPE -> STL · ${d.st}"
+          "04" -> "IMG-SD: ГАЛЕРЕЯ И ГЕНЕРАЦИЯ"
+          "05" -> "AI-OUT: ЛОКАЛЬНЫЕ ФАЙЛЫ"
+          "06" -> "SETTINGS: ТЕМА И UI"
+          "07" -> "MODEL-HUB: ПОИСК HF"
+          "08" -> "WEB-DECK: РИДЕР"
+          else -> "TERMUX-SH: КОНСОЛЬ"
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
           Column(
-            Modifier.fillMaxSize()
-              .graphicsLayer {
-                translationX = dg * 6f
-                alpha = 1f - dg * 0.35f
-              }
-              .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            Modifier.fillMaxSize().graphicsLayer {
+              translationX = pg * 7f
+              alpha = 1f - pg * 0.35f
+            },
+            verticalArrangement = Arrangement.spacedBy(5.dp)
           ) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-          val liveHint = when (sel) {
-            "01" -> "LLM: ${d.selLlm.ifBlank { "AUTO" }} · ${d.badge}"
-            "02" -> "TTS/CHAT: ${d.reply.ifBlank { "ОЖИДАНИЕ ВВОДА" }.take(34)}"
-            "03" -> "3D-BOB: .PIPE -> STL · ${d.st}"
-            "04" -> "IMG-SD: ГАЛЕРЕЯ И ГЕНЕРАЦИЯ"
-            "05" -> "AI-OUT: ЛОКАЛЬНЫЕ ФАЙЛЫ"
-            "06" -> "UI: ТЕМА И ПАРАМЕТРЫ ДЕКИ"
-            "07" -> "MODEL-HUB: ПОИСК HF"
-            "08" -> "WEB-DECK: РИДЕР"
-            else -> "TERMUX-SH: КОНСОЛЬ"
-          }
-          Text("[$sel] $nodeTitle", color = DkAmb, fontFamily = Mono,
-            fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-            modifier = Modifier.weight(1f).padding(end = 6.dp))
-          Text(liveHint, color = DkCyn, fontFamily = Mono, fontSize = 6.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 136.dp).padding(end = 6.dp))
-          Text("СЛАЙД ↗", color = DkCyn, fontFamily = Mono, fontSize = 6.5.sp,
-            modifier = Modifier.border(1.dp, DkCyn.copy(0.75f))
-              .clickable { DeckHubNav.slideId = sel }
-              .padding(horizontal = 4.dp, vertical = 1.dp))
-        }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-              Column(
-                Modifier.weight(1f).background(Color(0xFF0E141A))
-                  .border(1.dp, DkBrd).padding(4.dp)
-              ) {
-                Text("SLOT", color = DkMut, fontFamily = Mono, fontSize = 5.5.sp)
-                Text("$sel / 09", color = DkAmb, fontFamily = Mono, fontSize = 7.sp)
-              }
-              Column(
-                Modifier.weight(1f).background(Color(0xFF0E141A))
-                  .border(1.dp, DkBrd).padding(4.dp)
-              ) {
-                Text("LINK", color = DkMut, fontFamily = Mono, fontSize = 5.5.sp)
-                Text(d.st.take(10), color = DkCyn, fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
-              }
+              Text("[$sel] $nTitle", color = DkAmb, fontFamily = Mono,
+                fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 6.dp))
+              Text("СЛАЙД ↗", color = DkCyn, fontFamily = Mono, fontSize = 6.5.sp,
+                modifier = Modifier.border(1.dp, DkCyn.copy(0.8f))
+                  .clickable { DeckHubNav.slideId = sel }.padding(4.dp, 1.dp))
             }
-            if (d.prompt.isNotBlank()) {
-              Row(Modifier.fillMaxWidth(), Arrangement.End) {
-                Text(d.prompt, color = DkAmb, fontFamily = Mono,
-                  fontSize = 7.5.sp,
-                  modifier = Modifier.fillMaxWidth(0.90f)
-                    .background(DkAmb.copy(0.12f))
-                    .border(1.dp, DkAmb).padding(4.dp))
-              }
+            Text(hint, color = DkCyn, fontFamily = Mono, fontSize = 6.5.sp,
+              maxLines = 1, softWrap = false,
+              overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0C1217))
+              .border(1.dp, DkBrd).padding(6.dp)) {
+              Text(d.reply.ifBlank { "ПРЕВЬЮ РАЗДЕЛА $sel // ПОВТОРНЫЙ ТАП ОТКРЫВАЕТ ОКНО" },
+                color = DkTxt, fontFamily = Mono, fontSize = 7.sp)
             }
           }
-          if (dg > 0.03f) {
+          if (pg > 0.03f) {
             Canvas(Modifier.matchParentSize()) {
-              val dx = dg * 10.dp.toPx()
-              drawRect(DkCyn.copy(0.22f * dg), androidx.compose.ui.geometry.Offset(-dx, size.height * 0.2f),
-                androidx.compose.ui.geometry.Size(size.width, size.height * 0.14f))
-              drawRect(DkAmb.copy(0.24f * dg), androidx.compose.ui.geometry.Offset(dx, size.height * 0.58f),
-                androidx.compose.ui.geometry.Size(size.width, size.height * 0.10f))
-              drawRect(DkCyn.copy(0.65f * dg), androidx.compose.ui.geometry.Offset(0f, size.height * (1f - dg)),
+              val dx = pg * 11.dp.toPx()
+              drawRect(DkCyn.copy(0.24f * pg),
+                androidx.compose.ui.geometry.Offset(-dx, size.height * 0.18f),
+                androidx.compose.ui.geometry.Size(size.width, size.height * 0.15f))
+              drawRect(DkAmb.copy(0.26f * pg),
+                androidx.compose.ui.geometry.Offset(dx, size.height * 0.56f),
+                androidx.compose.ui.geometry.Size(size.width, size.height * 0.12f))
+              drawRect(DkCyn.copy(0.75f * pg),
+                androidx.compose.ui.geometry.Offset(0f, size.height * (1f - pg)),
                 androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()))
             }
           }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(DkBrd))
-      Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        Text("ROOT@NC-DECK // SYNC", color = DkMut, fontFamily = Mono, fontSize = 5.5.sp, maxLines = 1)
-        Text("CH-$sel", color = DkAmb, fontFamily = Mono, fontSize = 5.5.sp, maxLines = 1)
       }
-      Row(Modifier.fillMaxWidth(),
-        Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        DeckBarStrip(DkCyn, Modifier.weight(1f))
-        Text("DECK+", color = Color(0xFF0A0E12),
-          fontFamily = Mono, fontSize = 6.sp,
-          fontWeight = FontWeight.Bold,
-          modifier = Modifier.background(Color(0xFFD5DCE2))
-            .padding(4.dp, 1.5.dp))
-      }
+      val horizDir: @Composable ColumnScope.() -> Unit = {
+        val hScroll = rememberScrollState()
+        val hIdx = deckSlideOrder.indexOf(sel).coerceAtLeast(0)
+        val hStepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 76.dp.toPx() }
+        LaunchedEffect(hIdx) { hScroll.animateScrollTo(((hIdx - 1).coerceAtLeast(0) * hStepPx).toInt()) }
+        Row(
+          Modifier.fillMaxWidth()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+              drawContent()
+              drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                0f to Color.Transparent, 0.06f to Color.Black, 0.94f to Color.Black, 1f to Color.Transparent
+              ), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }
+            .horizontalScroll(hScroll),
+          horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+          deckSlideOrder.forEach { id ->
+            val act = id == sel
+            Row(
+              Modifier.background(if (act) DkAmb else Color(0xFF10151B))
+                .border(1.dp, if (act) DkAmb else DkBrd)
+                .clickable { if (sel == id) DeckHubNav.slideId = id else { sel = id; DeckHubNav.lastSel = id } }
+                .padding(horizontal = 7.dp, vertical = 5.dp),
+              Arrangement.spacedBy(4.dp), Alignment.CenterVertically
+            ) {
+              DeckTabIcon(id, if (act) Color(0xFF0A0E12) else DkCyn)
+              Text("$id ${shortNames[id] ?: ""}",
+                color = if (act) Color(0xFF0A0E12) else DkTxt,
+                fontFamily = Mono, fontSize = 6.5.sp,
+                fontWeight = if (act) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1, softWrap = false)
+            }
+          }
+        }
       }
       if (isLand) {
         Row(
@@ -393,7 +391,7 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
                 rotationY = -14f * openP
                 cameraDistance = 13f * density
               },
-              dossierCard
+              previewPane
             )
           }
         }
@@ -411,22 +409,8 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
               if (d.vDown) 0.72f else 0.18f)
           }
         }
-        CutFrame(
-          DkAmb,
-          Modifier.fillMaxWidth().height(176.dp).graphicsLayer {
-            rotationX = 5f * openP
-            cameraDistance = 14f * density
-          },
-          dirList
-        )
-        CutFrame(
-          DkAmb,
-          Modifier.fillMaxWidth().weight(1f).graphicsLayer {
-            rotationX = 6f * openP
-            cameraDistance = 14f * density
-          },
-          dossierCard
-        )
+        CutFrame(DkAmb, Modifier.fillMaxWidth(), horizDir)
+        CutFrame(DkAmb, Modifier.fillMaxWidth().weight(1f), previewPane)
       }
     }
   }
