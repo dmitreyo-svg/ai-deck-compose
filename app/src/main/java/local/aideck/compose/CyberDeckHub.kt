@@ -57,6 +57,21 @@ private fun CutFrame(
 }
 
 @Composable
+private fun DeckBarStrip(tint: Color, mod: Modifier = Modifier) {
+  Canvas(mod.fillMaxWidth().height(11.dp)) {
+    val pat = intArrayOf(3, 1, 2, 1, 4, 2, 1, 3, 1, 2, 1, 3, 2, 1, 4)
+    val step = size.width / (pat.sum() + pat.size).toFloat()
+    var x = 0f
+    pat.forEachIndexed { i, w ->
+      val bw = w * step
+      val a = if (i % 3 == 0) 0.9f else 0.4f
+      drawRect(tint.copy(a), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(bw, size.height))
+      x += bw + step
+    }
+  }
+}
+
+@Composable
 fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
   var sel by remember { mutableStateOf(DeckHubNav.lastSel) }
   var entered by remember { mutableStateOf(false) }
@@ -129,31 +144,48 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
             }
           }
           DeckKey("КЛАССИКА", border = DkAmb, textCol = DkAmb) {
-            onClassic()
+            exiting = true
           }
         }
       }
       val dirList: @Composable ColumnScope.() -> Unit = {
         Text("DIRECTORY", color = DkAmb, fontFamily = Mono,
           fontSize = 7.sp)
+        val selIdx = deckSlideOrder.indexOf(sel).coerceAtLeast(0)
         Column(
-          Modifier.verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(2.dp)
+          Modifier.verticalScroll(rememberScrollState())
+            .padding(top = 2.dp, bottom = 14.dp),
+          verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-          deckSlideOrder.forEach { id ->
+          deckSlideOrder.forEachIndexed { idx, id ->
             val act = sel == id
-            val bg = if (act) DkAmb.copy(0.26f) else Color(0xFF10151B)
+            val dist = kotlin.math.abs(idx - selIdx).coerceAtMost(5)
+            val drumSc = 1f - dist * 0.025f
+            val drumAlpha = (1f - dist * 0.11f).coerceIn(0.45f, 1f)
+            val drumRot = ((idx - selIdx) * -3.5f).coerceIn(-14f, 14f)
+            val bg = if (act) DkAmb.copy(0.28f) else Color(0xFF10151B)
             val lbl = if (isLand) (deckSlideTitles[id] ?: id)
               else "$id ${shortNames[id] ?: ""}"
             Row(
-              Modifier.fillMaxWidth().background(bg)
+              Modifier.fillMaxWidth()
+                .graphicsLayer {
+                  scaleX = drumSc
+                  scaleY = drumSc
+                  alpha = drumAlpha
+                  rotationX = drumRot
+                  cameraDistance = 14f * density
+                }
+                .background(bg)
                 .border(1.dp, if (act) DkAmb.copy(dirPulse) else DkBrd)
                 .clickable {
-                  sel = id
-                  DeckHubNav.lastSel = id
-                  DeckHubNav.slideId = id
+                  if (sel == id) {
+                    DeckHubNav.slideId = id
+                  } else {
+                    sel = id
+                    DeckHubNav.lastSel = id
+                  }
                 }
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(horizontal = 4.dp, vertical = 2.5.dp),
               horizontalArrangement = Arrangement.spacedBy(4.dp),
               verticalAlignment = Alignment.CenterVertically
             ) {
@@ -191,32 +223,90 @@ fun CyberOverviewPane(d: DeckState, onClassic: () -> Unit) {
           Modifier.fillMaxWidth(), DkAmb, DkAmb) {
           d.vDown = !d.vDown
         }
+        Row(
+          Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+          Text("NODE-$sel", color = DkAmb, fontFamily = Mono, fontSize = 6.5.sp)
+          Text(shortNames[sel] ?: "SYS", color = DkCyn, fontFamily = Mono, fontSize = 6.5.sp)
+        }
+        DeckBarStrip(DkAmb)
+      }
+      val dosGlitch = remember { androidx.compose.animation.core.Animatable(0f) }
+      LaunchedEffect(sel) {
+        dosGlitch.snapTo(1f)
+        dosGlitch.animateTo(0f, androidx.compose.animation.core.tween(190))
       }
       val dossierCard: @Composable ColumnScope.() -> Unit = {
-        Text("DOSSIER // $sel · ${d.st}", color = DkAmb,
-          fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
-        Column(
-          Modifier.fillMaxWidth().weight(1f)
-            .verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(4.dp)
+        val dg = dosGlitch.value
+        val nodeTitle = deckSlideTitles[sel] ?: "NODE $sel"
+        Row(
+          Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
         ) {
-          if (d.prompt.isNotBlank()) {
-            Row(Modifier.fillMaxWidth(), Arrangement.End) {
-              Text(d.prompt, color = DkAmb, fontFamily = Mono,
-                fontSize = 8.sp,
-                modifier = Modifier.fillMaxWidth(0.88f)
-                  .background(DkAmb.copy(0.12f))
-                  .border(1.dp, DkAmb).padding(4.dp))
+          Text("DOSSIER // $sel · ${shortNames[sel] ?: "SYS"}",
+            color = DkAmb, fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
+          Text(if (d.vDown) "LIVE" else "READY",
+            color = DkCyn, fontFamily = Mono, fontSize = 6.5.sp,
+            modifier = Modifier.border(1.dp, DkCyn.copy(0.7f))
+              .padding(horizontal = 4.dp, vertical = 1.dp))
+        }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+          Column(
+            Modifier.fillMaxSize()
+              .graphicsLayer {
+                translationX = dg * 6f
+                alpha = 1f - dg * 0.35f
+              }
+              .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+          ) {
+            Text(nodeTitle, color = DkTxt, fontFamily = Mono, fontSize = 8.sp, maxLines = 1)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+              Column(
+                Modifier.weight(1f).background(Color(0xFF0E141A))
+                  .border(1.dp, DkBrd).padding(4.dp)
+              ) {
+                Text("SLOT", color = DkMut, fontFamily = Mono, fontSize = 5.5.sp)
+                Text("$sel / 09", color = DkAmb, fontFamily = Mono, fontSize = 7.sp)
+              }
+              Column(
+                Modifier.weight(1f).background(Color(0xFF0E141A))
+                  .border(1.dp, DkBrd).padding(4.dp)
+              ) {
+                Text("LINK", color = DkMut, fontFamily = Mono, fontSize = 5.5.sp)
+                Text(d.st.take(10), color = DkCyn, fontFamily = Mono, fontSize = 7.sp, maxLines = 1)
+              }
             }
-          }
-          Row(Modifier.fillMaxWidth(), Arrangement.Start) {
-            Text(d.reply.ifBlank { "КАНАЛ ГОТОВ // 01–09" },
-              color = DkCyn, fontFamily = Mono, fontSize = 8.sp,
-              modifier = Modifier.fillMaxWidth(0.90f)
+            if (d.prompt.isNotBlank()) {
+              Row(Modifier.fillMaxWidth(), Arrangement.End) {
+                Text(d.prompt, color = DkAmb, fontFamily = Mono,
+                  fontSize = 7.5.sp,
+                  modifier = Modifier.fillMaxWidth(0.90f)
+                    .background(DkAmb.copy(0.12f))
+                    .border(1.dp, DkAmb).padding(4.dp))
+              }
+            }
+            Text(d.reply.ifBlank { "КАНАЛ ГОТОВ // ПОВТОРНЫЙ ТАП ОТКРЫВАЕТ СЛАЙД $sel" },
+              color = DkCyn, fontFamily = Mono, fontSize = 7.5.sp,
+              modifier = Modifier.fillMaxWidth()
                 .background(DkCyn.copy(0.09f))
                 .border(1.dp, DkCyn.copy(0.7f)).padding(4.dp))
           }
+          if (dg > 0.03f) {
+            Canvas(Modifier.matchParentSize()) {
+              val dx = dg * 10.dp.toPx()
+              drawRect(DkCyn.copy(0.22f * dg), androidx.compose.ui.geometry.Offset(-dx, size.height * 0.2f),
+                androidx.compose.ui.geometry.Size(size.width, size.height * 0.14f))
+              drawRect(DkAmb.copy(0.24f * dg), androidx.compose.ui.geometry.Offset(dx, size.height * 0.58f),
+                androidx.compose.ui.geometry.Size(size.width, size.height * 0.10f))
+              drawRect(DkCyn.copy(0.65f * dg), androidx.compose.ui.geometry.Offset(0f, size.height * (1f - dg)),
+                androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()))
+            }
+          }
         }
+        DeckBarStrip(DkCyn)
       }
       if (isLand) {
         Row(
