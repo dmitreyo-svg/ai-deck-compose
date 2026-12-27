@@ -42,7 +42,6 @@ fun SecTop(d: DeckState) {
       .background(DkPan, tagShape(10f))
       .border(1.dp, DkAmbDim, tagShape(10f))
       .drawBehind {
-    DeckKey("ОБЗОР", border = DkCyn, textCol = DkCyn) { DeckHubNav.overview = true }
         drawRect(
           androidx.compose.ui.graphics.Color(0xFFC4E86B),
           size = Size(4.dp.toPx(), size.height)
@@ -53,6 +52,7 @@ fun SecTop(d: DeckState) {
     Arrangement.SpaceBetween,
     Alignment.CenterVertically
   ) {
+    DeckKey("ОБЗОР", border = DkCyn, textCol = DkCyn) { DeckHubNav.overview = true }
     Text(
       "[ AI-DECK // 8090 ]  TERMUX-NODE",
       color = DkAmb, fontFamily = Mono,
